@@ -455,10 +455,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 add(out,"stone_bricks",Material.STONE_BRICKS,250,false,"Stone Bricks");
                 add(out,"polished_andesite",Material.POLISHED_ANDESITE,300,false,"Polished Andesite");
                 add(out,"polished_diorite",Material.POLISHED_DIORITE,300,false,"Polished Diorite");
-                add(out,"polished_granite",Material.POLISHED_GRANITE,300,false,"Polished Granite");
                 add(out,"smooth_stone",Material.SMOOTH_STONE,350,false,"Smooth Stone");
                 add(out,"quartz_block",Material.QUARTZ_BLOCK,900,false,"Quartz Block");
-                add(out,"quartz_pillar",Material.QUARTZ_PILLAR,1100,false,"Quartz Pillar");
+                add(out,"quartz_pillar",Material.QUARTZ_PILLAR,2000,false,"Quartz Pillar");
                 add(out,"calcite",Material.CALCITE,500,false,"Calcite");
                 add(out,"tuff_bricks",Material.TUFF_BRICKS,450,false,"Tuff Bricks");
                 add(out,"deepslate_bricks",Material.DEEPSLATE_BRICKS,500,false,"Deepslate Bricks");
@@ -478,11 +477,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 add(out,"black_concrete",Material.BLACK_CONCRETE,450,false,"Black Concrete");
                 add(out,"white_concrete_powder",Material.WHITE_CONCRETE_POWDER,250,false,"White Concrete Powder");
                 add(out,"terracotta",Material.TERRACOTTA,400,false,"Terracotta");
-                add(out,"white_terracotta",Material.WHITE_TERRACOTTA,450,false,"White Terracotta");
                 add(out,"oak_planks",Material.OAK_PLANKS,200,false,"Oak Planks");
                 add(out,"spruce_planks",Material.SPRUCE_PLANKS,200,false,"Spruce Planks");
                 add(out,"dark_oak_planks",Material.DARK_OAK_PLANKS,250,false,"Dark Oak Planks");
-                add(out,"oak_log",Material.OAK_LOG,250,false,"Oak Logs");
                 add(out,"stone_slab",Material.STONE_SLAB,200,false,"Stone Slab");
                 add(out,"stone_stairs",Material.STONE_BRICK_STAIRS,250,false,"Stone Brick Stairs");
                 add(out,"lantern",Material.LANTERN,800,false,"Lantern");
@@ -540,7 +537,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             ItemMeta meta=icon.getItemMeta();
             List<String> lore=meta.hasLore()?new ArrayList<>(meta.getLore()):new ArrayList<>();
             lore.add("§7Selected quantity: §f"+quantity);
-            lore.add("§7Total: §a"+plugin.money(list.get(i).price()*quantity));
+            lore.add("§7Total: §a"+(list.get(i).shards()?(list.get(i).price()*quantity)+" shards":plugin.money(list.get(i).price()*quantity)));
             meta.setLore(lore);icon.setItemMeta(meta);inv.setItem(grid[i],icon);
         }
         p.openInventory(inv);
