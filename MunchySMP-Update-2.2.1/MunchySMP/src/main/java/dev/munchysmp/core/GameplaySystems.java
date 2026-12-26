@@ -75,11 +75,11 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         String cmd = command.getName().toLowerCase(Locale.ROOT);
         switch (cmd) {
             case "shards" -> {
-                if (args.length == 0) { if (!(sender instanceof Player p)) return true; msg(sender, "&dYour shards: &f" + shardBalance(p.getUniqueId())); return true; }
+                if (args.length == 0) { if (!(sender instanceof Player p)) return true; msg(sender, "&dYour shards: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId()))); return true; }
                 if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player p)) { msg(sender, "&cOnly the server owner can use shard testing commands."); return true; }
                 if (args.length != 2 || !args[0].equalsIgnoreCase("give")) { msg(sender, "&e/shards give <amount> (adds shards to your own balance)"); return true; }
                 long amount = parseLong(args[1]); if (amount <= 0) { msg(sender, "&cEnter a positive shard amount."); return true; }
-                setShards(p.getUniqueId(), shardBalance(p.getUniqueId()) + amount); msg(p, "&aAdded " + amount + " shards to your balance. New balance: &f" + shardBalance(p.getUniqueId())); return true;
+                setShards(p.getUniqueId(), shardBalance(p.getUniqueId()) + amount); msg(p, "&aAdded " + MunchySMP.compactNumber(amount) + " shards to your balance. New balance: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId()))); return true;
             }
             case "eco" -> {
                 if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player owner)) {
