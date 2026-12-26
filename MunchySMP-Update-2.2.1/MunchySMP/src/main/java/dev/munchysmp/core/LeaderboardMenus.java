@@ -32,17 +32,20 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
     private static final String TOP = "§5§lTop: ";
     private final MunchySMP plugin;
     private final File statsFile;
+    private final YamlConfiguration statsData;
     private final NamespacedKey actionKey;
 
     public LeaderboardMenus(MunchySMP plugin) {
         this.plugin = plugin;
         this.statsFile = new File(plugin.getDataFolder(), "player-statistics.yml");
+        this.statsData = YamlConfiguration.loadConfiguration(statsFile);
         this.actionKey = new NamespacedKey(plugin, "leaderboard_action");
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::saveStats, 100L, 100L);
     }
 
     private YamlConfiguration loadStats() {
-        return YamlConfiguration.loadConfiguration(statsFile);
+        return statsData;
     }
 
     private void saveStats(YamlConfiguration data) {
@@ -55,10 +58,8 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
     }
 
     private void increment(UUID id, String key) {
-        YamlConfiguration data = loadStats();
         String path = id + "." + key;
-        data.set(path, data.getLong(path, 0L) + 1L);
-        saveStats(data);
+        statsData.set(path, statsData.getLong(path, 0L) + 1L);
     }
 
     @EventHandler(ignoreCancelled = true)
