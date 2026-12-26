@@ -1,0 +1,15 @@
+MunchySMP 2.2.0 - shard tool shop and mining safety update
+
+Based on the 2.1.9 source project.
+
+Included:
+- Restored Shard Pickaxe (Silk Touch) to /shop > Shards for 1,500 shards.
+- Restored Shard Pickaxe (Fortune III) to /shop > Shards for 1,500 shards.
+- Both pickaxes have Efficiency V, Unbreaking III, Mending and their matching Silk Touch/Fortune enchantment, plus the existing 3x3 mining ability and 2,500 custom-use durability.
+- Hardened the shard-tool 3x3/tree-chop handler: the per-player recursion guard is active before extra BlockBreakEvents are dispatched and is always cleared in a finally block.
+- Extra blocks now use drops calculated with the actual held tool, preserving Silk Touch/Fortune behavior; cancelled events are respected, and configured event XP is spawned.
+- Shard shovel and shard axe retain their existing shop entries and abilities.
+- All 2.1.9 crate, economy, multiplier, sell, stats, scoreboard and reward-shulker changes are retained.
+
+Testing note:
+- ZIP integrity checked. This source project has not been compiled or gameplay-tested here. Wait for a green GitHub Actions build before installing the JAR, then test shard tools in a safe test area with a backup. If the build fails, share the full error log.

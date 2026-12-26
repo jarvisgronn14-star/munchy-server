@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class FeatureManager implements CommandExecutor, Listener {
     private final MunchySMP plugin;
+    private final RewardShulkerManager rewardShulkers;
     private final Map<UUID, Boolean> staffMode = new HashMap<>();
     private final Set<UUID> frozen = new HashSet<>();
     private final Set<UUID> vanished = new HashSet<>();
@@ -57,8 +58,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private record ShopEntry(Material material, double price) {}
 
-    public FeatureManager(MunchySMP plugin) {
+    public FeatureManager(MunchySMP plugin, RewardShulkerManager rewardShulkers) {
         this.plugin = plugin;
+        this.rewardShulkers = rewardShulkers;
         rankFile = new File(plugin.getDataFolder(), "ranks.yml");
         susFile = new File(plugin.getDataFolder(), "sus.yml");
         punishmentFile = new File(plugin.getDataFolder(), "punishments.yml");
@@ -115,14 +117,15 @@ public final class FeatureManager implements CommandExecutor, Listener {
             if (hidden != null && hidden != joining) joining.hidePlayer(plugin, hidden);
         }
         if (vanished.contains(joining.getUniqueId())) for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != joining) viewer.hidePlayer(plugin, joining);
+        CrateManager.migrateLegacyKeys(plugin, joining);
         grantHourlyKey(joining); updateScoreboard(joining);
     }
     private void grantHourlyKey(Player p) {
         long hour = System.currentTimeMillis() / 3_600_000L;
         String key = p.getUniqueId().toString();
         if (hourlyData.getLong(key, -1L) < hour) {
-            p.getInventory().addItem(CrateCommand.createKey());
-            p.sendMessage(plugin.message("&aYou received your hourly Common Crate key!"));
+            CrateManager.addKey(plugin, p.getUniqueId(), "common", 1);
+            p.sendMessage(plugin.message("&aYou received 1 Common Crate key! Use /crates to claim a reward."));
             hourlyData.set(key, hour); save(hourlyData, hourlyFile);
         }
     }
@@ -133,12 +136,13 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
         for (String old : new HashSet<>(board.getEntries())) board.resetScores(old);
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
-        double kdr=deaths==0?kills:kills/(double)deaths;
+        long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
+        String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
         objective.getScore("§dMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(7);
-        objective.getScore("§cKills: §f"+kills).setScore(6);
-        objective.getScore("§cDeaths: §f"+deaths).setScore(5);
-        objective.getScore("§eKDR: §f"+String.format(Locale.US,"%.2f",kdr)).setScore(4);
-        objective.getScore("§aPlaytime: §f"+(p.getStatistic(Statistic.PLAY_ONE_MINUTE)/1200)+"m").setScore(3);
+        objective.getScore("§dShards: §f"+currentShards(p)).setScore(6);
+        objective.getScore("§cKills: §f"+kills).setScore(5);
+        objective.getScore("§cDeaths: §f"+deaths).setScore(4);
+        objective.getScore("§aPlaytime: §f"+playtime).setScore(3);
         objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(2);
         objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(1);
         p.setScoreboard(board);
@@ -287,7 +291,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "enderchest" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null)return true;p.openInventory(t.getEnderChest());return true; }
             case "shop" -> { if(!(sender instanceof Player p))return true;openShop(p);return true; }
             case "afk" -> { return afkCommand(sender, args); }
-            case "spawn" -> { if(!(sender instanceof Player p))return true;World world=Bukkit.getWorlds().get(0);p.teleport(world.getSpawnLocation());p.sendMessage("§aTeleported to spawn.");return true; }
+            case "spawn" -> { if(!(sender instanceof Player p))return true;if(args.length>0&&args[0].equalsIgnoreCase("addshulker")){if(!allowed(sender,"munchysmp.admin"))return true;rewardShulkers.tag(p);return true;}World world=Bukkit.getWorlds().get(0);p.teleport(world.getSpawnLocation());p.sendMessage("§aTeleported to spawn. Staff can tag a filled shulker with /spawn addshulker.");return true; }
             case "sharddrill" -> { if(!allowed(sender,"munchysmp.admin"))return true;if(!(sender instanceof Player p))return true;ItemStack drill=new ItemStack(Material.NETHERITE_PICKAXE);ItemMeta meta=drill.getItemMeta();meta.setDisplayName("§5Shard Drill");meta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: 2500", "§dMunchySMP special tool"));meta.setUnbreakable(true);meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "shard_drill_damage"), PersistentDataType.INTEGER, 0);meta.addEnchant(Enchantment.EFFICIENCY,5,true);meta.addEnchant(Enchantment.UNBREAKING,3,true);drill.setItemMeta(meta);p.getInventory().addItem(drill);p.sendMessage("§aShard Drill given.");return true; }
             default -> { return false; }
         }
@@ -433,10 +437,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "Food" -> { add(out,"potato",Material.POTATO,5,false,"Potato"); add(out,"berries",Material.SWEET_BERRIES,15,false,"Sweet Berries"); add(out,"melon",Material.MELON_SLICE,3,false,"Melon Slice"); add(out,"carrot",Material.CARROT,5,false,"Carrot"); add(out,"apple",Material.APPLE,10,false,"Apple"); add(out,"chicken",Material.COOKED_CHICKEN,12,false,"Cooked Chicken"); add(out,"beef",Material.COOKED_BEEF,20,false,"Cooked Beef"); add(out,"golden_carrot",Material.GOLDEN_CARROT,50,false,"Golden Carrot"); }
             case "Shards" -> {
                 out.add(gear("shard_silk_pick",Material.DIAMOND_PICKAXE,1500,"Shard Pickaxe (Silk Touch)",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING,Enchantment.SILK_TOUCH},new int[]{5,3,1,1},"shard3x3"));
-                out.add(gear("shard_fortune_pick",Material.DIAMOND_PICKAXE,1500,"Shard Pickaxe (Fortune)",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING,Enchantment.FORTUNE},new int[]{5,3,1,3},"shard3x3"));
+                out.add(gear("shard_fortune_pick",Material.DIAMOND_PICKAXE,1500,"Shard Pickaxe (Fortune III)",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING,Enchantment.FORTUNE},new int[]{5,3,1,3},"shard3x3"));
                 out.add(gear("shard_shovel",Material.DIAMOND_SHOVEL,1300,"Shard Shovel",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING},new int[]{5,3,1},"shard3x3"));
                 out.add(gear("shard_axe",Material.DIAMOND_AXE,1500,"Shard Axe",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING},new int[]{5,3,1},"treechop"));
-                add(out,"common_key",Material.TRIPWIRE_HOOK,100,true,"Common Crate Key"); add(out,"gold_key",Material.TRIPWIRE_HOOK,500,true,"Gold Crate Key"); add(out,"mythic_key",Material.TRIPWIRE_HOOK,1000,true,"Mythic Crate Key"); add(out,"amethyst_key",Material.TRIPWIRE_HOOK,1500,true,"Amethyst Crate Key");
+                add(out,"common_key",Material.CHEST,100,true,"Common Crate Key"); add(out,"gold_key",Material.GOLD_BLOCK,500,true,"Gold Crate Key"); add(out,"mythic_key",Material.NETHERITE_BLOCK,1000,true,"Mythic Crate Key"); add(out,"amethyst_key",Material.AMETHYST_BLOCK,1500,true,"Amethyst Crate Key");
                 spawner(out,"skeleton",EntityType.SKELETON,500); spawner(out,"cow",EntityType.COW,300); spawner(out,"pig",EntityType.PIG,300); spawner(out,"spider",EntityType.SPIDER,500); spawner(out,"creeper",EntityType.CREEPER,750); spawner(out,"blaze",EntityType.BLAZE,750); spawner(out,"iron_golem",EntityType.IRON_GOLEM,750); spawner(out,"zombie_piglin",EntityType.ZOMBIFIED_PIGLIN,1000);
             }
         }
@@ -479,13 +483,14 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if(product.shards()&&currentShards(p)<product.price()){p.sendMessage("§cNot enough shards. Price: "+product.price()+" shards.");return;}
         if(!product.shards()&&plugin.economy().balance(p)<product.price()){p.sendMessage("§cNot enough money. Price: "+plugin.money(product.price()));return;}
         ItemStack reward;
-        if(product.id().endsWith("_key")){reward=new ItemStack(Material.TRIPWIRE_HOOK);ItemMeta m=reward.getItemMeta();m.setDisplayName(MunchySMP.color("&6"+product.display()));m.setLore(List.of("§7Crate key purchased from the Shards Shop"));m.getPersistentDataContainer().set(new NamespacedKey(plugin,"crate_key_type"),PersistentDataType.STRING,product.id());reward.setItemMeta(m);}
+        if(product.id().endsWith("_key")){reward=null;}
         else reward=productIcon(product);
-        ItemMeta rm=reward.getItemMeta();if(rm!=null)rm.getPersistentDataContainer().remove(new NamespacedKey(plugin,"shop_product"));if(rm!=null)reward.setItemMeta(rm);
+        if(reward!=null){ItemMeta rm=reward.getItemMeta();if(rm!=null)rm.getPersistentDataContainer().remove(new NamespacedKey(plugin,"shop_product"));if(rm!=null)reward.setItemMeta(rm);}
         if(product.special().startsWith("spawner:")){try{org.bukkit.inventory.meta.BlockStateMeta bm=(org.bukkit.inventory.meta.BlockStateMeta)reward.getItemMeta();org.bukkit.block.CreatureSpawner cs=(org.bukkit.block.CreatureSpawner)bm.getBlockState();cs.setSpawnedType(EntityType.valueOf(product.special().substring(8)));bm.setBlockState(cs);bm.getPersistentDataContainer().set(new NamespacedKey(plugin,"stacked_spawner_type"),PersistentDataType.STRING,product.special().substring(8));reward.setItemMeta(bm);}catch(Exception ex){p.sendMessage("§cCould not create that spawner.");return;}}
-        if(p.getInventory().firstEmpty()==-1){p.sendMessage("§cYour inventory is full. Make room before purchasing.");return;}
+        if(reward!=null && p.getInventory().firstEmpty()==-1){p.sendMessage("§cYour inventory is full. Make room before purchasing.");return;}
         if(product.shards())setCurrentShards(p,currentShards(p)-product.price());else plugin.economy().withdraw(p,product.price());
-        p.getInventory().addItem(reward);p.sendMessage("§aPurchased "+product.display()+" for "+product.price()+(product.shards()?" shards":" dollars")+".");
+        if(product.id().endsWith("_key")){String tier=product.id().replace("_key","");CrateManager.addKey(plugin,p.getUniqueId(),tier,1);p.sendMessage("§aPurchased 1 "+tier.substring(0,1).toUpperCase(Locale.ROOT)+tier.substring(1)+" Crate key. Use /crates to view your keys.");}
+        else {p.getInventory().addItem(reward);p.sendMessage("§aPurchased "+product.display()+" for "+product.price()+(product.shards()?" shards":" dollars")+".");}
     }
 
     @EventHandler public void onMove(PlayerMoveEvent e){Player p=e.getPlayer();if(frozen.contains(p.getUniqueId())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ())){e.setTo(e.getFrom());return;}if(e.getTo()==null||p.isFlying()||p.isInsideVehicle()||p.getGameMode()!=GameMode.SURVIVAL)return;double dx=e.getTo().getX()-e.getFrom().getX(),dz=e.getTo().getZ()-e.getFrom().getZ();if(dx*dx+dz*dz>4.0&&p.getVelocity().getY()>=-0.1){flag(p,"Unusual horizontal movement (review only)");}}
@@ -535,8 +540,20 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 if (b.getType().isAir() || b.getType().getHardness() < 0 || b.getState() instanceof InventoryHolder || b.getType().name().contains("SPAWNER")) continue;
                 BlockBreakEvent extraEvent = new BlockBreakEvent(b, p);
                 Bukkit.getPluginManager().callEvent(extraEvent);
-                if (extraEvent.isCancelled()) continue;
-                b.breakNaturally(tool);
+                if (extraEvent.isCancelled() || b.getType().isAir()) continue;
+
+                // Calculate drops with the actual tool so Silk Touch and Fortune are honoured.
+                // The recursion guard is already active before this event is dispatched.
+                if (extraEvent.isDropItems()) {
+                    for (ItemStack drop : b.getDrops(tool)) {
+                        if (drop != null && drop.getType() != Material.AIR && drop.getAmount() > 0) {
+                            b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.5, 0.5), drop);
+                        }
+                    }
+                }
+                int exp = extraEvent.getExpToDrop();
+                b.setType(Material.AIR, false);
+                if (exp > 0) b.getWorld().spawn(b.getLocation().add(0.5, 0.5, 0.5), org.bukkit.entity.ExperienceOrb.class).setExperience(exp);
                 broken++;
             }
             int used = meta.getPersistentDataContainer().getOrDefault(new NamespacedKey(plugin, "munchy_tool_damage"), PersistentDataType.INTEGER, 0) + broken;

@@ -17,7 +17,9 @@ public final class MunchySMP extends JavaPlugin {
         WorthCommand worth = new WorthCommand(this);
         register("worth", worth);
         getServer().getPluginManager().registerEvents(worth, this);
-        SellCommand sell = new SellCommand(this);
+        SellMultiplierManager multipliers = new SellMultiplierManager(this);
+        register("multipliers", multipliers);
+        SellCommand sell = new SellCommand(this, multipliers);
         register("sell", sell);
         getServer().getPluginManager().registerEvents(sell, this);
         register("bal", new BalanceCommand(this));
@@ -41,11 +43,14 @@ public final class MunchySMP extends JavaPlugin {
         MenuCommand menu = new MenuCommand(this);
         register("menu", menu);
         getServer().getPluginManager().registerEvents(menu, this);
-        register("crate", new CrateCommand(this));
-        FeatureManager features = new FeatureManager(this);
+        CrateManager crates = new CrateManager(this);
+        register("crates", crates);
+        register("stats", new StatsCommand(this));
+        RewardShulkerManager rewardShulkers = new RewardShulkerManager(this);
+        FeatureManager features = new FeatureManager(this, rewardShulkers);
         GameplaySystems gameplay = new GameplaySystems(this);
         new AutomatedSpawnerManager(this);
-        for (String command : new String[]{"shards", "kit", "leaderboard", "playershop", "spawner"}) register(command, gameplay);
+        for (String command : new String[]{"shards", "eco", "kit", "leaderboard", "playershop", "spawner"}) register(command, gameplay);
         for (String command : new String[]{"setrank", "delrank", "rank", "staffmode", "vanish", "freeze", "unfreeze", "sus", "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history", "staffchat", "invsee", "enderchest", "shop", "sharddrill", "afk", "spawn"}) {
             register(command, features);
         }

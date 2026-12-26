@@ -22,8 +22,9 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
     private final MunchySMP plugin;
     private final Map<UUID, Inventory> sessions = new HashMap<>();
     private final Set<UUID> transitioning = new HashSet<>();
+    private final SellMultiplierManager multipliers;
 
-    public SellCommand(MunchySMP plugin) { this.plugin = plugin; }
+    public SellCommand(MunchySMP plugin, SellMultiplierManager multipliers) { this.plugin = plugin; this.multipliers = multipliers; }
 
     private ItemStack button(Material type, String name, String... lore) {
         ItemStack item = new ItemStack(type);
@@ -49,13 +50,13 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         player.openInventory(inv);
     }
 
-    private double total(Inventory inv) {
+    private double total(Player player, Inventory inv) {
         double value = 0;
         for (int i = 0; i < 45; i++) {
             ItemStack item = inv.getItem(i);
             if (item != null && !item.getType().isAir()) {
                 double worth = plugin.worth(item.getType());
-                if (worth >= 0) value += worth * item.getAmount();
+                if (worth >= 0) value += multipliers.sellValue(player, item.getType(), item.getAmount(), worth);
             }
         }
         return value;
@@ -73,7 +74,7 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
     private void openConfirm(Player player) {
         Inventory deposit = sessions.get(player.getUniqueId());
         if (deposit == null) return;
-        double value = total(deposit);
+        double value = total(player, deposit);
         int count = countPriced(deposit);
         Inventory confirm = Bukkit.createInventory(new SellHolder(true), 27, "§5§lConfirm Your Sale");
         confirm.setItem(11, button(Material.LIME_CONCRETE, "&a&lCONFIRM SALE", "&7Sell " + count + " priced items."));
@@ -94,9 +95,16 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
             if (item == null || item.getType().isAir()) continue;
             double worth = plugin.worth(item.getType());
             if (worth < 0) continue;
-            value += worth * item.getAmount();
+            value += multipliers.sellValue(player, item.getType(), item.getAmount(), worth);
             count += item.getAmount();
-            deposit.setItem(i, null);
+        }
+        // Record progress only after pricing every stack, so one sale cannot level itself mid-transaction.
+        for (int i = 0; i < 45; i++) {
+            ItemStack item = deposit.getItem(i);
+            if (item == null || item.getType().isAir()) continue;
+            double worth = plugin.worth(item.getType());
+            if (worth >= 0) multipliers.record(player, item.getType(), item.getAmount(), worth);
+            if (worth >= 0) deposit.setItem(i, null);
         }
         // Return anything without a configured sell value rather than deleting it.
         returnContents(player, deposit);
@@ -133,7 +141,32 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
                 if (raw == 45) player.closeInventory();
                 if (raw == 49) openConfirm(player);
             } else if (event.isShiftClick()) event.setCancelled(true);
-        } else if (event.isShiftClick()) event.setCancelled(true);
+        } else if (event.isShiftClick()) {
+            event.setCancelled(true);
+            Inventory deposit = sessions.get(player.getUniqueId());
+            ItemStack source = event.getCurrentItem();
+            if (deposit == null || source == null || source.getType().isAir()) return;
+            ItemStack moving = source.clone();
+            int remaining = moving.getAmount();
+            for (int slot = 0; slot < 45 && remaining > 0; slot++) {
+                ItemStack existing = deposit.getItem(slot);
+                if (existing == null || existing.getType().isAir() || !existing.isSimilar(moving)) continue;
+                int space = existing.getMaxStackSize() - existing.getAmount();
+                int put = Math.min(space, remaining);
+                if (put > 0) { existing.setAmount(existing.getAmount() + put); remaining -= put; }
+            }
+            for (int slot = 0; slot < 45 && remaining > 0; slot++) {
+                ItemStack existing = deposit.getItem(slot);
+                if (existing != null && !existing.getType().isAir()) continue;
+                int put = Math.min(moving.getMaxStackSize(), remaining);
+                ItemStack placed = moving.clone(); placed.setAmount(put); deposit.setItem(slot, placed); remaining -= put;
+            }
+            int moved = moving.getAmount() - remaining;
+            if (moved > 0) {
+                if (remaining == 0) event.setCurrentItem(null);
+                else { source.setAmount(remaining); event.setCurrentItem(source); }
+            }
+        }
     }
 
     @EventHandler public void drag(InventoryDragEvent event) {

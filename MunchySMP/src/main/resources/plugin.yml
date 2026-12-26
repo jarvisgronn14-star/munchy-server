@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.1.8
+version: 2.2.0
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -44,9 +44,16 @@ commands:
   rtp:
     description: Teleport to a random safe location.
     usage: /rtp
-  crate:
-    description: Open crates and check crate keys.
-    usage: /crate <keys|open|give>
+  crates:
+    description: Preview crates, choose one reward, and claim it with an account key.
+    usage: /crates
+    aliases: [crate]
+  multipliers:
+    description: View permanent sell multipliers.
+    usage: /multipliers
+  stats:
+    description: View your MunchySMP statistics.
+    usage: /stats
   munchysmp:
     description: MunchySMP administration commands.
     usage: /munchysmp <reload|setworth>
@@ -102,7 +109,8 @@ commands:
     description: Toggle AFK status or configure the AFK shard area.
     usage: /afk [pos1|pos2|setarea|cleararea|rate <shards> <minutes>|info]
   spawn:
-    description: Teleport to server spawn.
+    description: Teleport to server spawn or tag a reward shulker.
+    usage: /spawn [addshulker]
   shards:
     description: View shard balance or add test shards to your own owner balance.
     usage: /shards [give <amount>]
