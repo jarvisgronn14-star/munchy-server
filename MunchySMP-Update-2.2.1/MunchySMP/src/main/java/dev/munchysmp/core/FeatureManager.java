@@ -47,6 +47,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private final YamlConfiguration hourlyData;
     private final Map<UUID, String> ranks = new HashMap<>();
     private final Map<UUID, org.bukkit.permissions.PermissionAttachment> attachments = new HashMap<>();
+    private final File staffPermissionsFile;
+    private final YamlConfiguration staffPermissions;
+    private static final String STAFF_PERMS_HOME = "§5§lStaff Permissions";
+    private static final String STAFF_PERMS_RANK = "§5§lPermissions: §d";
     private final Map<UUID, List<String>> suspicious = new HashMap<>();
     private final File rankFile, susFile, punishmentFile, clientLogFile, connectionLogFile;
     private final YamlConfiguration rankData, susData, punishments, clientLog, connectionLog;
@@ -66,6 +70,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
         this.plugin = plugin;
         this.rewardShulkers = rewardShulkers;
         rankFile = new File(plugin.getDataFolder(), "ranks.yml");
+        staffPermissionsFile = new File(plugin.getDataFolder(), "staff-permissions.yml");
+        staffPermissions = load(staffPermissionsFile);
+        seedStaffPermissions();
         susFile = new File(plugin.getDataFolder(), "sus.yml");
         punishmentFile = new File(plugin.getDataFolder(), "punishments.yml");
         clientLogFile = new File(plugin.getDataFolder(), "client-log.yml");
@@ -95,7 +102,26 @@ public final class FeatureManager implements CommandExecutor, Listener {
         return YamlConfiguration.loadConfiguration(f);
     }
     private void save(YamlConfiguration y, File f) { try { y.save(f); } catch (IOException e) { plugin.getLogger().severe(e.getMessage()); } }
-    private boolean allowed(CommandSender s, String perm) { if (s.hasPermission(perm) || s.hasPermission("munchysmp.owner") || s.hasPermission("munchysmp.admin") || s.isOp()) return true; s.sendMessage(plugin.message("&cYou don't have permission.")); return false; }
+    private void seedStaffPermissions() {
+        Map<String, List<String>> defaults = Map.of("sradmin", List.of("admin", "mod", "staff"), "admin", List.of("mod", "staff"), "srmod", List.of("mod", "staff"), "mod", List.of("mod"), "srhelper", List.of("staff"), "helper", List.of());
+        for (var entry : defaults.entrySet()) {
+            String base = "ranks." + entry.getKey();
+            if (!staffPermissions.contains(base)) for (String permission : List.of("admin", "mod", "staff")) staffPermissions.set(base + "." + permission, entry.getValue().contains(permission));
+        }
+        save(staffPermissions, staffPermissionsFile);
+    }
+    private boolean isOwnerOrDev(CommandSender sender) {
+        if (sender instanceof Player player) {
+            String rank = ranks.getOrDefault(player.getUniqueId(), "default");
+            return rank.equalsIgnoreCase("owner") || rank.equalsIgnoreCase("dev");
+        }
+        return sender.hasPermission("munchysmp.owner") || sender.hasPermission("munchysmp.dev");
+    }
+    private boolean allowed(CommandSender sender, String permission) {
+        if (isOwnerOrDev(sender) || sender.hasPermission(permission)) return true;
+        sender.sendMessage(plugin.message("&cNo permission."));
+        return false;
+    }
     private ItemStack item(Material m, String name, String... lore) { ItemStack i = new ItemStack(m); ItemMeta meta=i.getItemMeta(); meta.setDisplayName(MunchySMP.color(name)); meta.setLore(Arrays.stream(lore).flatMap(line -> Arrays.stream(line.split("\\n"))).map(MunchySMP::color).toList()); i.setItemMeta(meta); return i; }
 
     public void applyRank(Player p) {
@@ -105,11 +131,11 @@ public final class FeatureManager implements CommandExecutor, Listener {
         org.bukkit.permissions.PermissionAttachment attachment = p.addAttachment(plugin);
         attachment.setPermission("munchysmp.member", true);
         switch (rank) {
-            case "owner" -> { attachment.setPermission("munchysmp.owner", true); attachment.setPermission("munchysmp.admin", true); attachment.setPermission("munchysmp.rank", true); attachment.setPermission("munchysmp.staff", true); attachment.setPermission("munchysmp.mod", true); }
-            case "dev" -> attachment.setPermission("munchysmp.dev", true);
-            case "sradmin", "admin" -> { attachment.setPermission("munchysmp.admin", true); attachment.setPermission("munchysmp.rank", true); attachment.setPermission("munchysmp.staff", true); attachment.setPermission("munchysmp.mod", true); }
-            case "srmod", "mod" -> { attachment.setPermission("munchysmp.mod", true); attachment.setPermission("munchysmp.staff", true); }
-            case "srhelper", "helper" -> { attachment.setPermission("munchysmp.helper", true); attachment.setPermission("munchysmp.staff", true); }
+            case "owner", "dev" -> { for (String permission : List.of("owner", "dev", "admin", "rank", "staff", "mod", "helper")) attachment.setPermission("munchysmp." + permission, true); }
+            case "sradmin", "admin", "srmod", "mod", "srhelper", "helper" -> {
+                for (String permission : List.of("admin", "mod", "staff"))
+                    if (staffPermissions.getBoolean("ranks." + rank + "." + permission, false)) attachment.setPermission("munchysmp." + permission, true);
+            }
             case "pig+" -> { for (String tier : List.of("vip","elite","prime","pig","pig+")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "pig" -> { for (String tier : List.of("vip","elite","prime","pig")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "prime" -> { for (String tier : List.of("vip","elite","prime")) attachment.setPermission("munchysmp.kit." + tier, true); }
@@ -363,6 +389,12 @@ public final class FeatureManager implements CommandExecutor, Listener {
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String cmd=command.getName().toLowerCase(Locale.ROOT);
         switch (cmd) {
+            case "staffperms" -> {
+                if (!isOwnerOrDev(sender)) { sender.sendMessage("§cOnly Owner and Dev can manage staff permissions."); return true; }
+                if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
+                openStaffPermsHome(p);
+                return true;
+            }
             case "setrank" -> {
                 if (!allowed(sender,"munchysmp.rank")) return true;
                 if (args.length<2) { sender.sendMessage("§e/setrank <player> <owner|dev|sradmin|admin|srmod|mod|srhelper|helper|pig+|media+|pig|media|prime|elite|vip>"); return true; }
@@ -409,7 +441,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 return true;
             }
             case "ipcheck" -> {
-                if(!sender.hasPermission("munchysmp.owner") && !sender.hasPermission("munchysmp.dev")) {
+                if(!isOwnerOrDev(sender)) {
                     sender.sendMessage(plugin.message("&cOnly the Owner and Dev can use /ipcheck."));
                     return true;
                 }
@@ -698,7 +730,56 @@ public final class FeatureManager implements CommandExecutor, Listener {
         String category=shopCategories.getOrDefault(p.getUniqueId(),"Blocks");
         Bukkit.getScheduler().runTask(plugin,()->openCategory(p,category));
     }
+    private void openStaffPermsHome(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, STAFF_PERMS_HOME);
+        String[] staffRanks = {"sradmin", "admin", "srmod", "mod", "srhelper", "helper"};
+        Material[] icons = {Material.NETHERITE_CHESTPLATE, Material.DIAMOND_CHESTPLATE, Material.IRON_CHESTPLATE, Material.CHAINMAIL_CHESTPLATE, Material.GOLDEN_CHESTPLATE, Material.LEATHER_CHESTPLATE};
+        int[] slots = {10, 11, 12, 14, 15, 16};
+        for (int i = 0; i < staffRanks.length; i++) inv.setItem(slots[i], item(icons[i], "&d" + staffRanks[i].toUpperCase(Locale.ROOT) + " Permissions", "&7Click to manage this rank."));
+        p.openInventory(inv);
+    }
+    private void openStaffPermsRank(Player p, String rank) {
+        rank = rank.toLowerCase(Locale.ROOT);
+        if (!Set.of("sradmin", "admin", "srmod", "mod", "srhelper", "helper").contains(rank)) return;
+        Inventory inv = Bukkit.createInventory(null, 27, STAFF_PERMS_RANK + rank.toUpperCase(Locale.ROOT));
+        String[] permissions = {"admin", "mod", "staff"};
+        Material[] icons = {Material.NETHER_STAR, Material.IRON_SWORD, Material.COMPASS};
+        int[] slots = {11, 13, 15};
+        for (int i = 0; i < permissions.length; i++) {
+            boolean enabled = staffPermissions.getBoolean("ranks." + rank + "." + permissions[i], false);
+            inv.setItem(slots[i], item(enabled ? Material.LIME_DYE : Material.GRAY_DYE, (enabled ? "&a" : "&c") + permissions[i].toUpperCase(Locale.ROOT), "&7Click to " + (enabled ? "disable" : "enable") + " this permission.", enabled ? "&aCurrently ON" : "&cCurrently OFF"));
+        }
+        inv.setItem(22, item(Material.ARROW, "&eBack", "&7Return to staff ranks."));
+        p.openInventory(inv);
+    }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
+        if (e.getWhoClicked() instanceof Player staffPlayer) {
+            String guiTitle = e.getView().getTitle();
+            if (guiTitle.equals(STAFF_PERMS_HOME) || guiTitle.startsWith(STAFF_PERMS_RANK)) {
+                e.setCancelled(true);
+                if (!isOwnerOrDev(staffPlayer) || e.getClickedInventory() != e.getView().getTopInventory()) return;
+                ItemStack selected = e.getCurrentItem();
+                if (selected == null || !selected.hasItemMeta()) return;
+                String display = ChatColor.stripColor(selected.getItemMeta().getDisplayName()).toLowerCase(Locale.ROOT);
+                if (guiTitle.equals(STAFF_PERMS_HOME)) {
+                    String selectedRank = display.replace(" permissions", "").replace(" ", "");
+                    if (Set.of("sradmin", "admin", "srmod", "mod", "srhelper", "helper").contains(selectedRank)) openStaffPermsRank(staffPlayer, selectedRank);
+                    return;
+                }
+                String selectedRank = ChatColor.stripColor(guiTitle).replace("Permissions: ", "").trim().toLowerCase(Locale.ROOT);
+                if (display.equals("back")) { openStaffPermsHome(staffPlayer); return; }
+                if (Set.of("admin", "mod", "staff").contains(display)) {
+                    String key = "ranks." + selectedRank + "." + display;
+                    boolean enabled = !staffPermissions.getBoolean(key, false);
+                    staffPermissions.set(key, enabled);
+                    save(staffPermissions, staffPermissionsFile);
+                    for (Player online : Bukkit.getOnlinePlayers()) if (ranks.getOrDefault(online.getUniqueId(), "default").equalsIgnoreCase(selectedRank)) applyRank(online);
+                    openStaffPermsRank(staffPlayer, selectedRank);
+                    staffPlayer.sendMessage("§a" + selectedRank + " " + display + " permission " + (enabled ? "enabled" : "disabled") + ".");
+                }
+                return;
+            }
+        }
         if(!(e.getWhoClicked() instanceof Player p))return;String title=e.getView().getTitle();
         if(!title.equals(SHOP_TITLE)&&!title.startsWith(MunchySMP.color("&5Shop: &d")))return;
         e.setCancelled(true);if(e.getClickedInventory()==null||e.getClickedInventory()!=e.getView().getTopInventory())return;
