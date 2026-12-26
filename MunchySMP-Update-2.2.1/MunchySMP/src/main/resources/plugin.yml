@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.2.9
+version: 2.3.0
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -58,6 +58,9 @@ commands:
   munchysmp:
     description: MunchySMP administration commands.
     usage: /munchysmp <reload|setworth>
+  staffperms:
+    description: Configure permissions for each staff rank in a GUI.
+    usage: /staffperms
   setrank:
     description: Assign a staff or player rank.
     usage: /setrank <player> <rank>
@@ -156,25 +159,25 @@ commands:
 permissions:
   munchysmp.owner:
     description: Owner rank permissions.
-    default: op
+    default: false
   munchysmp.dev:
     description: Developer rank with unlimited kit access.
     default: false
   munchysmp.admin:
     description: Admin rank permissions.
-    default: op
+    default: false
   munchysmp.rank:
     description: Assign player ranks.
-    default: op
+    default: false
   munchysmp.staff:
     description: Staff tools and staff chat.
-    default: op
+    default: false
   munchysmp.mod:
     description: Moderation commands.
-    default: op
+    default: false
   munchysmp.helper:
     description: Helper rank.
-    default: op
+    default: false
   munchysmp.kit.pvp:
     description: Access the PvP kit.
     default: false
