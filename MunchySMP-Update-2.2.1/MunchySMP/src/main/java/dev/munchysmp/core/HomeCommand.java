@@ -36,6 +36,21 @@ public final class HomeCommand implements CommandExecutor, Listener {
         catch (IOException e) { plugin.getLogger().severe("Could not save homes.yml: " + e.getMessage()); }
     }
 
+    private int maxHomes(Player player) {
+        File ranksFile = new File(plugin.getDataFolder(), "ranks.yml");
+        YamlConfiguration ranks = YamlConfiguration.loadConfiguration(ranksFile);
+        String rank = ranks.getString(player.getUniqueId().toString(), "default").toLowerCase(Locale.ROOT);
+        return switch (rank) {
+            case "owner", "dev", "pig+" -> 30;
+            case "sradmin", "admin", "srmod", "mod", "srhelper", "helper", "media+" -> 25;
+            case "pig", "media" -> 20;
+            case "prime" -> 15;
+            case "elite" -> 12;
+            case "vip" -> 7;
+            default -> 3;
+        };
+    }
+
 
     private void openHomes(Player player) {
         Inventory inv = Bukkit.createInventory(null, 27, GUI_TITLE);
@@ -79,9 +94,10 @@ public final class HomeCommand implements CommandExecutor, Listener {
         String name = args.length == 0 ? "home" : args[0].toLowerCase(Locale.ROOT);
         String path = "homes." + player.getUniqueId() + "." + name;
         if (sub.equals("sethome")) {
-            int max = plugin.getConfig().getInt("homes.max-homes", 3);
-            if (!data.contains(path) && data.getConfigurationSection("homes." + player.getUniqueId()) != null
-                    && data.getConfigurationSection("homes." + player.getUniqueId()).getKeys(false).size() >= max) {
+            int max = maxHomes(player);
+            ConfigurationSection existingHomes = data.getConfigurationSection("homes." + player.getUniqueId());
+            if (!data.contains(path) && existingHomes != null
+                    && existingHomes.getKeys(false).size() >= max) {
                 player.sendMessage(plugin.message("&cYou can only have " + max + " homes."));
                 return true;
             }
