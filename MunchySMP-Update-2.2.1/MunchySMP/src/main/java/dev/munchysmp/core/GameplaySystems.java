@@ -247,6 +247,14 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         }
     }
 
+    private void giveKitItem(Player player, ItemStack item) {
+        if (item == null || item.getType().isAir()) return;
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(item.clone());
+        for (ItemStack left : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), left);
+        }
+    }
+
     private boolean giveKit(CommandSender sender, String[] args) {
         if (!(sender instanceof Player p)) { msg(sender, "&cPlayers only."); return true; }
         if (args.length == 2 && args[0].equalsIgnoreCase("edit")) {
@@ -284,9 +292,30 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         ItemStack offhand = kits.getItemStack("kits." + kit + ".offhand");
         boolean hasArmor = Arrays.stream(armor).anyMatch(stack -> stack != null && !stack.getType().isAir());
         if (items.isEmpty() && !hasArmor && (offhand == null || offhand.getType().isAir())) { msg(p, "&cThe " + kit + " kit has not been configured yet. Ask the owner to set it up."); return true; }
-        for (ItemStack stack : items) p.getInventory().addItem(stack).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-        if (hasArmor) p.getInventory().setArmorContents(armor);
-        if (offhand != null && !offhand.getType().isAir()) p.getInventory().setItemInOffHand(offhand.clone());
+        // Kits can be claimed with a non-empty inventory. Put as much as possible in
+        // the player's inventory and safely drop overflow at their feet.
+        for (ItemStack stack : items) giveKitItem(p, stack);
+        if (hasArmor) {
+            ItemStack[] currentArmor = p.getInventory().getArmorContents();
+            for (int i = 0; i < armor.length; i++) {
+                ItemStack kitPiece = armor[i];
+                if (kitPiece == null || kitPiece.getType().isAir()) continue;
+                if (currentArmor[i] == null || currentArmor[i].getType().isAir()) {
+                    currentArmor[i] = kitPiece.clone();
+                } else {
+                    giveKitItem(p, kitPiece);
+                }
+            }
+            p.getInventory().setArmorContents(currentArmor);
+        }
+        if (offhand != null && !offhand.getType().isAir()) {
+            ItemStack currentOffhand = p.getInventory().getItemInOffHand();
+            if (currentOffhand == null || currentOffhand.getType().isAir()) {
+                p.getInventory().setItemInOffHand(offhand.clone());
+            } else {
+                giveKitItem(p, offhand);
+            }
+        }
         long cooldown = 86400L;
         kits.set("kits." + kit + ".cooldown-seconds", cooldown);
         if (!unlimitedKitAccess && !p.isOp()) {
