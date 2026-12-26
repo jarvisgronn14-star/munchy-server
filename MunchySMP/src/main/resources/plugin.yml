@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.1.3
+version: 2.1.5
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
