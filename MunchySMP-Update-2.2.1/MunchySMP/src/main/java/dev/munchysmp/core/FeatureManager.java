@@ -646,7 +646,6 @@ public final class FeatureManager implements CommandExecutor, Listener {
         ItemStack stack=new ItemStack(product.material());
         ItemMeta meta=stack.getItemMeta(); meta.setDisplayName(MunchySMP.color("&d"+product.display()));
         List<String> lore=new ArrayList<>(); lore.add("§7Price: §f"+product.price()+(product.shards()?" shards":""));
-        for(int i=0;i<product.enchants().length;i++) lore.add("§7"+product.enchants()[i].getKey().getKey()+" " + product.levels()[i]);
         if(product.special().equals("shard3x3"))lore.add("§dMines a 3x3 area · 2,500 durability");
         if(product.special().equals("treechop"))lore.add("§dChops a whole tree · 2,500 durability");
         if(product.special().startsWith("spawner:"))lore.add("§7Place to spawn the selected mob");
