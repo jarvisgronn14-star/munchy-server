@@ -144,24 +144,24 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private String rankPrefix(Player p) {
         String rank = ranks.getOrDefault(p.getUniqueId(), "default").toLowerCase(Locale.ROOT);
-        return MunchySMP.color(switch(rank) {
-            case "owner" -> "&4&l[OWNER] ";
-            case "dev" -> "&b&l[DEV] ";
-            case "sradmin" -> "&c&l[SRADMIN] ";
-            case "admin" -> "&c[ADMIN] ";
-            case "srmod" -> "&5&l[SRMOD] ";
-            case "mod" -> "&5[MOD] ";
-            case "srhelper" -> "&a&l[SRHELPER] ";
-            case "helper" -> "&a[HELPER] ";
-            case "pig+" -> "&c&l[PIG+] ";
-            case "media+" -> "&f&l[MEDIA+] ";
-            case "pig" -> "&a[PIG] ";
-            case "media" -> "&5[MEDIA] ";
-            case "prime" -> "&9[PRIME] ";
-            case "elite" -> "&6[ELITE] ";
-            case "vip" -> "&e[VIP] ";
+        return switch(rank) {
+            case "owner" -> MunchySMP.color("&a&l[OWNER] ");
+            case "dev" -> MunchySMP.color("&b&l[DEV] ");
+            case "sradmin" -> MunchySMP.color("&c&l[SRADMIN] ");
+            case "admin" -> MunchySMP.color("&c[ADMIN] ");
+            case "srmod" -> MunchySMP.color("&f&l[SRMOD] ");
+            case "mod" -> MunchySMP.color("&f[MOD] ");
+            case "srhelper" -> MunchySMP.color("&d&l[SRHELPER] ");
+            case "helper" -> MunchySMP.color("&d[HELPER] ");
+            case "pig+" -> "§c§l[P§6I§eG§a+§b] ";
+            case "media+" -> MunchySMP.color("&f&l[MEDIA+] ");
+            case "pig" -> MunchySMP.color("&d[PIG] ");
+            case "media" -> MunchySMP.color("&5[MEDIA] ");
+            case "prime" -> MunchySMP.color("&9[PRIME] ");
+            case "elite" -> MunchySMP.color("&6[ELITE] ");
+            case "vip" -> MunchySMP.color("&e[VIP] ");
             default -> "";
-        });
+        };
     }
 
     private void updateTab(Player p) {
@@ -172,7 +172,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             plugin.getConfig().set("tab.peak-online", peak);
             plugin.saveConfig();
         }
-        String ip = plugin.getConfig().getString("tab.java-ip", "SET_JAVA_SERVER_IP");
+        String ip = plugin.getConfig().getString("tab.java-ip", "munchysmp.falixsrv.me");
         p.setPlayerListName(rankPrefix(p) + p.getName() + " §8[§a" + Math.max(0, p.getPing()) + "ms§8]");
         p.setPlayerListHeaderFooter(
                 MunchySMP.color("&5&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
@@ -209,11 +209,11 @@ public final class FeatureManager implements CommandExecutor, Listener {
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
         long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
         String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
-        objective.getScore("§aMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(12);
-        objective.getScore("§5Shards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
-        objective.getScore("§cKills: §f"+MunchySMP.compactNumber(kills)).setScore(10);
-        objective.getScore("§cDeaths: §f"+MunchySMP.compactNumber(deaths)).setScore(9);
-        objective.getScore("§aPlaytime: §f"+playtime).setScore(8);
+        objective.getScore("§aMoney: §a"+plugin.money(plugin.economy().balance(p))).setScore(12);
+        objective.getScore("§dShards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
+        objective.getScore("§cKills: §c"+MunchySMP.compactNumber(kills)).setScore(10);
+        objective.getScore("§6Deaths: §6"+MunchySMP.compactNumber(deaths)).setScore(9);
+        objective.getScore("§ePlaytime: §e"+playtime).setScore(8);
         objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(7);
         objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(6);
         p.setScoreboard(board);
