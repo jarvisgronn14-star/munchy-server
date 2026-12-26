@@ -19,10 +19,10 @@ jobs:
           cache: maven
 
       - name: Build plugin
-run: mvn -f MunchySMP-Update-2.2.1/pom.xml clean package
+        run: mvn -B -f MunchySMP-Update-2.2.1/MunchySMP/pom.xml clean package
 
       - name: Upload plugin
         uses: actions/upload-artifact@v4
         with:
-          name: MunchySMP-Core-2.1.2
-          path: MunchySMP/target/*.jar
+          name: MunchySMP-Core-2.2.1
+          path: MunchySMP-Update-2.2.1/MunchySMP/target/*.jar
