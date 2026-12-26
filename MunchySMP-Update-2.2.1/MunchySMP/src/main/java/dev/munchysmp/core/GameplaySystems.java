@@ -202,27 +202,43 @@ public final class GameplaySystems implements CommandExecutor, Listener {
             if (!RANK_KITS.contains(editKit)) { msg(sender, "&e/kit edit <vip|elite|prime|pig|pig+|media|media+>"); return true; }
             Inventory editor = Bukkit.createInventory(null, 54, KIT_EDITOR_PREFIX + editKit);
             List<?> saved = kits.getList("kits." + editKit + ".items");
-            if (saved != null) for (int i = 0; i < Math.min(saved.size(), editor.getSize()); i++)
-                if (saved.get(i) instanceof ItemStack stack) editor.setItem(i, stack.clone());
+            if (saved != null) for (int i = 0; i < Math.min(saved.size(), 54); i++)
+                if (i < 45 || i > 49) if (saved.get(i) instanceof ItemStack stack) editor.setItem(i, stack.clone());
+            List<?> armor = kits.getList("kits." + editKit + ".armor");
+            if (armor != null) for (int i = 0; i < Math.min(armor.size(), 4); i++)
+                if (armor.get(i) instanceof ItemStack stack) editor.setItem(45 + i, stack.clone());
+            ItemStack offhand = kits.getItemStack("kits." + editKit + ".offhand");
+            if (offhand != null) editor.setItem(49, offhand.clone());
             p.openInventory(editor);
-            msg(p, "&aEdit the kit contents, then close the inventory to save it.");
+            msg(p, "&aKit editor: fill the main area with items, slots 45-48 with helmet/chestplate/leggings/boots, and slot 49 with offhand. Close to save.");
             return true;
         }
         String kit = args.length == 0 ? "member" : args[0].toLowerCase(Locale.ROOT);
         if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: vip, elite, prime, pig, pig+, media, media+. Owner: /kit edit <rank>"); return true; }
-        if (!p.hasPermission("munchysmp.kit." + kit) && !p.hasPermission("munchysmp.owner") && !p.isOp()) {
+        boolean unlimitedKitAccess = p.hasPermission("munchysmp.owner") || p.hasPermission("munchysmp.dev");
+        if (!p.hasPermission("munchysmp.kit." + kit) && !unlimitedKitAccess && !p.isOp()) {
             msg(p, "&cYou need the " + kit.toUpperCase(Locale.ROOT) + " rank to claim this kit."); return true;
         }
         long now = System.currentTimeMillis(); long ready = kitCooldowns.getOrDefault(p.getUniqueId(), Map.of()).getOrDefault(kit, 0L);
-        if (ready > now) { msg(sender, "&cThat kit is on cooldown for " + ((ready - now + 59999) / 60000) + " minutes."); return true; }
+        if (!unlimitedKitAccess && !p.isOp() && ready > now) { msg(sender, "&cThat kit is on cooldown for " + ((ready - now + 59999) / 60000) + " minutes."); return true; }
         List<?> configured = kits.getList("kits." + kit + ".items");
         List<ItemStack> items = new ArrayList<>();
         if (configured != null) for (Object value : configured) if (value instanceof ItemStack stack && !stack.getType().isAir()) items.add(stack.clone());
-        if (items.isEmpty()) { msg(p, "&cThe " + kit + " kit has not been configured yet. Ask the owner to set it up."); return true; }
+        List<?> armorConfig = kits.getList("kits." + kit + ".armor");
+        ItemStack[] armor = new ItemStack[4];
+        if (armorConfig != null) for (int i = 0; i < Math.min(armorConfig.size(), 4); i++) if (armorConfig.get(i) instanceof ItemStack stack) armor[i] = stack.clone();
+        ItemStack offhand = kits.getItemStack("kits." + kit + ".offhand");
+        boolean hasArmor = Arrays.stream(armor).anyMatch(stack -> stack != null && !stack.getType().isAir());
+        if (items.isEmpty() && !hasArmor && (offhand == null || offhand.getType().isAir())) { msg(p, "&cThe " + kit + " kit has not been configured yet. Ask the owner to set it up."); return true; }
         for (ItemStack stack : items) p.getInventory().addItem(stack).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-        long cooldown = kits.getLong("kits." + kit + ".cooldown-seconds", 86400);
-        kitCooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).put(kit, now + cooldown * 1000);
-        cooldowns.set(p.getUniqueId() + "." + kit, now + cooldown * 1000); save(cooldowns, cooldownFile);
+        if (hasArmor) p.getInventory().setArmorContents(armor);
+        if (offhand != null && !offhand.getType().isAir()) p.getInventory().setItemInOffHand(offhand.clone());
+        long cooldown = 86400L;
+        kits.set("kits." + kit + ".cooldown-seconds", cooldown);
+        if (!unlimitedKitAccess && !p.isOp()) {
+            kitCooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).put(kit, now + cooldown * 1000);
+            cooldowns.set(p.getUniqueId() + "." + kit, now + cooldown * 1000); save(cooldowns, cooldownFile);
+        }
         msg(p, "&aYou claimed the " + kit + " kit."); return true;
     }
 
@@ -233,9 +249,17 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         String kit = title.substring(KIT_EDITOR_PREFIX.length()).toLowerCase(Locale.ROOT);
         if (!RANK_KITS.contains(kit)) return;
         List<ItemStack> contents = new ArrayList<>();
-        for (ItemStack item : event.getInventory().getContents()) contents.add(item == null ? null : item.clone());
+        for (int i = 0; i < event.getInventory().getSize(); i++) {
+            ItemStack item = (i >= 45 && i <= 49) ? null : event.getInventory().getItem(i);
+            contents.add(item == null ? null : item.clone());
+        }
+        List<ItemStack> armor = new ArrayList<>();
+        for (int i = 45; i <= 48; i++) { ItemStack item = event.getInventory().getItem(i); armor.add(item == null ? null : item.clone()); }
+        ItemStack offhand = event.getInventory().getItem(49);
         kits.set("kits." + kit + ".items", contents);
-        if (!kits.contains("kits." + kit + ".cooldown-seconds")) kits.set("kits." + kit + ".cooldown-seconds", 86400);
+        kits.set("kits." + kit + ".armor", armor);
+        kits.set("kits." + kit + ".offhand", offhand == null || offhand.getType().isAir() ? null : offhand.clone());
+        kits.set("kits." + kit + ".cooldown-seconds", 86400);
         save(kits, kitsFile);
         msg(player, "&aSaved the " + kit + " kit contents.");
     }
