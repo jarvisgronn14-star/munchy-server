@@ -41,7 +41,7 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
         this.statsData = YamlConfiguration.loadConfiguration(statsFile);
         this.actionKey = new NamespacedKey(plugin, "leaderboard_action");
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, this::saveStats, 100L, 100L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> saveStats(statsData), 100L, 100L);
     }
 
     private YamlConfiguration loadStats() {
