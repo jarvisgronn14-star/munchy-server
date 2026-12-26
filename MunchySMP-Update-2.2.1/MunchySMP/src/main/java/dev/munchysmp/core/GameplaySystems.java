@@ -78,11 +78,53 @@ public final class GameplaySystems implements CommandExecutor, Listener {
                 setShards(p.getUniqueId(), shardBalance(p.getUniqueId()) + amount); msg(p, "&aAdded " + amount + " shards to your balance. New balance: &f" + shardBalance(p.getUniqueId())); return true;
             }
             case "eco" -> {
-                if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player p)) { msg(sender, "&cOnly the server owner can use economy testing commands."); return true; }
-                if (args.length != 2 || !args[0].equalsIgnoreCase("give")) { msg(sender, "&e/eco give <amount> (adds money to your own balance)"); return true; }
-                double amount; try { amount = Double.parseDouble(args[1]); } catch (NumberFormatException ex) { amount = -1; }
-                if (!Double.isFinite(amount) || amount <= 0) { msg(sender, "&cEnter a positive amount."); return true; }
-                plugin.economy().deposit(p, amount); msg(p, "&aAdded " + plugin.money(amount) + " to your balance. New balance: &f" + plugin.money(plugin.economy().balance(p))); return true;
+                if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player owner)) {
+                    msg(sender, "&cOnly the server owner can use economy management commands.");
+                    return true;
+                }
+                if (args.length < 2 || args.length > 3) {
+                    msg(owner, "&e/eco give <amount> | /eco give <player> <amount>");
+                    msg(owner, "&e/eco take <amount> | /eco take <player> <amount>");
+                    return true;
+                }
+                String action = args[0].toLowerCase(Locale.ROOT);
+                if (!action.equals("give") && !action.equals("take")) {
+                    msg(owner, "&cUse give or take.");
+                    return true;
+                }
+                OfflinePlayer target = owner;
+                String amountText;
+                if (args.length == 2) {
+                    amountText = args[1];
+                } else {
+                    target = Bukkit.getOfflinePlayer(args[1]);
+                    if (!target.isOnline() && !target.hasPlayedBefore()) {
+                        msg(owner, "&cThat player has never joined the server.");
+                        return true;
+                    }
+                    amountText = args[2];
+                }
+                double amount;
+                try { amount = Double.parseDouble(amountText); }
+                catch (NumberFormatException ex) { amount = -1; }
+                if (!Double.isFinite(amount) || amount <= 0) {
+                    msg(owner, "&cEnter a valid positive amount.");
+                    return true;
+                }
+                if (action.equals("give")) {
+                    plugin.economy().deposit(target, amount);
+                } else if (!plugin.economy().withdraw(target, amount)) {
+                    msg(owner, "&cThat player does not have enough money to remove.");
+                    return true;
+                }
+                msg(owner, "&a" + (action.equals("give") ? "Added " : "Removed ")
+                        + plugin.money(amount) + (target.getUniqueId().equals(owner.getUniqueId()) ? " " + (action.equals("give") ? "to" : "from") + " your balance." : " " + (action.equals("give") ? "to " : "from ") + target.getName() + ".")
+                        + " New balance: &f" + plugin.money(plugin.economy().balance(target)));
+                if (target.isOnline() && !target.getUniqueId().equals(owner.getUniqueId())) {
+                    target.getPlayer().sendMessage(plugin.message("&eThe owner " + (action.equals("give") ? "added " : "removed ")
+                            + plugin.money(amount) + (action.equals("give") ? " to" : " from") + " your balance."));
+                }
+                return true;
             }
             case "kit" -> { return giveKit(sender, args); }
             case "leaderboard", "lb" -> { return leaderboard(sender, args); }
