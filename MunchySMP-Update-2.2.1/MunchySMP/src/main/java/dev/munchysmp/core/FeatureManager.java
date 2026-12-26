@@ -152,11 +152,6 @@ public final class FeatureManager implements CommandExecutor, Listener {
         );
     }
 
-    private int crateKeys(Player p, String tier) {
-        File keysFile = new File(plugin.getDataFolder(), "crate-keys.yml");
-        return YamlConfiguration.loadConfiguration(keysFile).getInt(p.getUniqueId() + "." + tier, 0);
-    }
-
     @EventHandler public void onJoin(PlayerJoinEvent e) {
         Player joining = e.getPlayer();
         applyRank(joining);
