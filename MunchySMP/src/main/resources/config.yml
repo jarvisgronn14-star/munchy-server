@@ -1,0 +1,73 @@
+# MunchySMP Core settings
+settings:
+  currency-symbol: "$"
+  starting-balance: 0.0
+  minimum-pay: 1.0
+
+messages:
+  prefix: "&8[&6MunchySMP&8] &r"
+  no-permission: "&cYou don't have permission to do that."
+  players-only: "&cOnly players can use this command."
+  invalid-number: "&cEnter a valid positive number."
+  item-not-priced: "&cThat item does not have a worth price configured."
+  nothing-to-sell: "&cYou don't have any items that can be sold."
+
+# Prices are per item. These are starter values; balance them for your server.
+# /worth <item>, /worth hand, /worth inventory and /sell hand|all use this list.
+worth:
+  bamboo: 0.25
+  kelp: 0.35
+  dried_kelp: 1.20
+  sugar_cane: 0.50
+  cactus: 0.40
+  pumpkin: 1.50
+  melon_slice: 0.15
+  wheat: 0.35
+  carrot: 0.30
+  potato: 0.30
+  beetroot: 0.25
+  nether_wart: 0.80
+  cocoa_beans: 0.45
+  sweet_berries: 0.30
+  glow_berries: 0.55
+  spider_eye: 0.75
+  rotten_flesh: 0.20
+  bone: 0.35
+  string: 0.40
+  gunpowder: 1.50
+  ender_pearl: 2.50
+  blaze_rod: 3.00
+  iron_ingot: 2.00
+  gold_ingot: 3.00
+  diamond: 15.00
+
+# Additional survival systems
+auction:
+  max-listings-per-player: 10
+
+homes:
+  max-homes: 3
+
+rtp:
+  radius: 5000
+  attempts: 30
+
+crates:
+  # Crate rewards are currently configured in CrateCommand.java.
+  enabled: true
+
+# Shop buy prices are separate from /worth sell prices.
+shop:
+  buy:
+    cooked_beef: 100
+    golden_carrot: 150
+    hopper: 5000
+    diamond_sword: 15000
+    obsidian: 500
+    bamboo: 25
+    kelp: 20
+
+# Shard drops are intentionally uncommon and configurable.
+shards:
+  drop-chance: 0.025
+  max-drop: 2

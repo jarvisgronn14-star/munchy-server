@@ -1,0 +1,160 @@
+name: MunchySMP
+version: 2.0.0
+main: dev.munchysmp.core.MunchySMP
+api-version: '1.21'
+author: MunchySMP
+description: MunchySMP economy, shop, staff and shard drill foundation.
+commands:
+  worth:
+    description: Check the sell value of an item, your hand, or your inventory.
+    usage: /worth [item|hand|inventory]
+    aliases: [value]
+  sell:
+    description: Sell items from your hand or inventory.
+    usage: /sell <hand|all>
+  bal:
+    description: Check your balance or another player's balance.
+    usage: /bal [player]
+    aliases: [balance, money]
+  pay:
+    description: Pay another online player.
+    usage: /pay <player> <amount>
+  ah:
+    description: Player auction house.
+    usage: /ah [list|sell|buy|cancel]
+    aliases: [auction, auctionhouse]
+  bounty:
+    description: Place and view player bounties.
+    usage: /bounty <set|list>
+  sethome:
+    description: Set a named home.
+    usage: /sethome [name]
+  home:
+    description: Teleport to a saved home.
+    usage: /home [name]
+  delhome:
+    description: Delete a saved home.
+    usage: /delhome [name]
+  rtp:
+    description: Teleport to a random safe location.
+    usage: /rtp
+  crate:
+    description: Open crates and check crate keys.
+    usage: /crate <keys|open|give>
+  munchysmp:
+    description: MunchySMP administration commands.
+    usage: /munchysmp <reload|setworth>
+  setrank:
+    description: Assign a staff or player rank.
+    usage: /setrank <player> <rank>
+  delrank:
+    description: Reset a player's rank.
+    usage: /delrank <player>
+  rank:
+    description: View a player's rank.
+    usage: /rank <player>
+  staffmode:
+    description: Toggle staff mode.
+    aliases: [sm, sfmode]
+  vanish:
+    description: Toggle staff vanish.
+  freeze:
+    description: Freeze a player for investigation.
+  unfreeze:
+    description: Unfreeze a player.
+  sus:
+    description: View suspicious player flags.
+  ban:
+    description: Ban a player and record the punishment.
+  tempban:
+    description: Record a temporary ban request.
+  kick:
+    description: Kick a player.
+  mute:
+    description: Record a mute.
+  tempmute:
+    description: Record a temporary mute.
+  unban:
+    description: Record an unban.
+  unmute:
+    description: Record an unmute.
+  warn:
+    description: Warn a player.
+  history:
+    description: View punishment history.
+  staffchat:
+    description: Send a staff-only message.
+  invsee:
+    description: Inspect an online player's inventory.
+  enderchest:
+    description: Inspect an online player's ender chest.
+  shop:
+    description: Open the MunchySMP shop.
+  sharddrill:
+    description: Give yourself a Shard Drill.
+  afk:
+    description: Toggle manual AFK mode.
+  spawn:
+    description: Teleport to server spawn.
+  shards:
+    description: View shard balance or give shards.
+    usage: /shards [give <player> <amount>]
+  kit:
+    description: Claim a kit.
+    usage: /kit <starter|pvp|farmer>
+  leaderboard:
+    description: View server leaderboards.
+    aliases: [lb]
+    usage: /leaderboard <money|shards|kills|playtime>
+  playershop:
+    description: Create and manage player market listings.
+    usage: /playershop [gui|list|create <price>|buy <id>|remove <id>]
+  spawner:
+    description: Give custom stackable spawners.
+    usage: /spawner give <player> <mob> <amount>
+permissions:
+  munchysmp.owner:
+    description: Owner rank permissions.
+    default: op
+  munchysmp.admin:
+    description: Admin rank permissions.
+    default: op
+  munchysmp.rank:
+    description: Assign player ranks.
+    default: op
+  munchysmp.staff:
+    description: Staff tools and staff chat.
+    default: op
+  munchysmp.mod:
+    description: Moderation commands.
+    default: op
+  munchysmp.helper:
+    description: Helper rank.
+    default: op
+  munchysmp.kit.pvp:
+    description: Access the PvP kit.
+    default: false
+  munchysmp.member:
+    description: Default player rank.
+    default: true
+  munchysmp.sell:
+    description: Use sell commands.
+    default: true
+  munchysmp.worth:
+    description: Use worth command.
+    default: true
+  munchysmp.auction:
+    description: Use auction house.
+    default: true
+  munchysmp.bounty:
+    description: Use bounties.
+    default: true
+  munchysmp.homes:
+    description: Use homes.
+    default: true
+  munchysmp.rtp:
+    description: Use random teleport.
+    default: true
+  munchysmp.crate:
+    description: Use crates.
+    default: true
