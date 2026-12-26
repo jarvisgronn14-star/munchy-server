@@ -83,7 +83,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             try { long expiry = muteSection.getLong(key); if (expiry > System.currentTimeMillis()) mutedUntil.put(UUID.fromString(key), expiry); } catch (IllegalArgumentException ignored) { }
         }
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player online : Bukkit.getOnlinePlayers()) { grantHourlyKey(online); updateScoreboard(online); rewardAfkArea(online); } }, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player online : Bukkit.getOnlinePlayers()) { grantHourlyKey(online); updateScoreboard(online); updateTab(online); rewardAfkArea(online); } }, 20L, 20L);
     }
 
     private YamlConfiguration load(File f) {
@@ -122,6 +122,39 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "prime" -> "&d[PRIME] "; case "pig" -> "&5[PIG] "; case "pig+" -> "&c&l[PIG+] ";
             default -> "&7";
         }) + p.getName());
+        updateTab(p);
+    }
+
+    private String rankPrefix(Player p) {
+        String rank = ranks.getOrDefault(p.getUniqueId(), "default").toLowerCase(Locale.ROOT);
+        return MunchySMP.color(switch(rank) {
+            case "owner" -> "&4[OWNER] "; case "admin" -> "&c[ADMIN] "; case "moderator", "mod" -> "&5[MOD] ";
+            case "helper" -> "&a[HELPER] "; case "member", "default" -> "&7[MEMBER] ";
+            case "vip" -> "&a[VIP] "; case "elite" -> "&b[ELITE] "; case "god" -> "&6[GOD] ";
+            case "prime" -> "&d[PRIME] "; case "pig" -> "&5[PIG] "; case "pig+" -> "&c&l[PIG+] ";
+            default -> "&7";
+        });
+    }
+
+    private void updateTab(Player p) {
+        int online = Bukkit.getOnlinePlayers().size();
+        int previousPeak = plugin.getConfig().getInt("tab.peak-online", 0);
+        int peak = Math.max(previousPeak, online);
+        if (peak != previousPeak) {
+            plugin.getConfig().set("tab.peak-online", peak);
+            plugin.saveConfig();
+        }
+        String ip = plugin.getConfig().getString("tab.java-ip", "SET_JAVA_SERVER_IP");
+        p.setPlayerListName(rankPrefix(p) + p.getName() + " §8[§a" + Math.max(0, p.getPing()) + "ms§8]");
+        p.setPlayerListHeaderFooter(
+                MunchySMP.color("&5&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
+                MunchySMP.color("&7Ping is shown next to each player")
+        );
+    }
+
+    private int crateKeys(Player p, String tier) {
+        File keysFile = new File(plugin.getDataFolder(), "crate-keys.yml");
+        return YamlConfiguration.loadConfiguration(keysFile).getInt(p.getUniqueId() + "." + tier, 0);
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
@@ -153,12 +186,17 @@ public final class FeatureManager implements CommandExecutor, Listener {
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
         long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
         String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
-        objective.getScore("§dMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(7);
-        objective.getScore("§dShards: §f"+currentShards(p)).setScore(6);
-        objective.getScore("§cKills: §f"+kills).setScore(5);
-        objective.getScore("§cDeaths: §f"+deaths).setScore(4);
-        objective.getScore("§aPlaytime: §f"+playtime).setScore(3);
-        objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(2);
+        objective.getScore("§aMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(12);
+        objective.getScore("§5Shards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
+        objective.getScore("§cKills: §f"+MunchySMP.compactNumber(kills)).setScore(10);
+        objective.getScore("§cDeaths: §f"+MunchySMP.compactNumber(deaths)).setScore(9);
+        objective.getScore("§aPlaytime: §f"+playtime).setScore(8);
+        objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(7);
+        objective.getScore("§f§lCRATES").setScore(6);
+        objective.getScore("§fCommon: §7"+MunchySMP.compactNumber(crateKeys(p,"common"))).setScore(5);
+        objective.getScore("§6Gold: §7"+MunchySMP.compactNumber(crateKeys(p,"gold"))).setScore(4);
+        objective.getScore("§cMythic: §7"+MunchySMP.compactNumber(crateKeys(p,"mythic"))).setScore(3);
+        objective.getScore("§dAmethyst: §7"+MunchySMP.compactNumber(crateKeys(p,"amethyst"))).setScore(2);
         objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(1);
         p.setScoreboard(board);
     }
@@ -231,7 +269,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         latestShards.set(id, latestShards.getLong(id, 0) + amount);
         save(latestShards, shardFile);
         afkShardData.set(id, now); save(afkShardData, afkShardFile);
-        p.sendMessage(plugin.message("&dYou earned " + amount + " AFK shards! Total: " + latestShards.getLong(id)));
+        p.sendMessage(plugin.message("&dYou earned " + MunchySMP.compactNumber(amount) + " AFK shards! Total: " + MunchySMP.compactNumber(latestShards.getLong(id))));
     }
 
     private void resetAfkTimer(String id) {
@@ -306,6 +344,16 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "enderchest" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null)return true;p.openInventory(t.getEnderChest());return true; }
             case "shop" -> { if(!(sender instanceof Player p))return true;openShop(p);return true; }
             case "blocks" -> { if(!(sender instanceof Player p))return true;openCategory(p,"Blocks");return true; }
+            case "tabip" -> {
+                if(!allowed(sender,"munchysmp.owner"))return true;
+                if(args.length!=1){sender.sendMessage("§e/tabip <java-server-ip>");return true;}
+                String ip=args[0].trim();
+                if(ip.isBlank()||ip.length()>100||ip.contains(" ")) {sender.sendMessage("§cEnter a valid Java server address.");return true;}
+                plugin.getConfig().set("tab.java-ip",ip);plugin.saveConfig();
+                for(Player online:Bukkit.getOnlinePlayers())updateTab(online);
+                sender.sendMessage("§aTAB Java IP updated to §f"+ip);
+                return true;
+            }
             case "afk" -> { return afkCommand(sender, args); }
             case "spawn" -> { if(!(sender instanceof Player p))return true;if(args.length>0&&args[0].equalsIgnoreCase("addshulker")){if(!allowed(sender,"munchysmp.admin"))return true;rewardShulkers.tag(p);return true;}World world=Bukkit.getWorlds().get(0);p.teleport(world.getSpawnLocation());p.sendMessage("§aTeleported to spawn. Staff can tag a filled shulker with /spawn addshulker.");return true; }
             case "sharddrill" -> { if(!allowed(sender,"munchysmp.admin"))return true;if(!(sender instanceof Player p))return true;ItemStack drill=new ItemStack(Material.NETHERITE_PICKAXE);ItemMeta meta=drill.getItemMeta();meta.setDisplayName("§5Shard Drill");meta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: 2500", "§dMunchySMP special tool"));meta.setUnbreakable(true);meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "shard_drill_damage"), PersistentDataType.INTEGER, 0);meta.addEnchant(Enchantment.EFFICIENCY,5,true);meta.addEnchant(Enchantment.UNBREAKING,3,true);drill.setItemMeta(meta);p.getInventory().addItem(drill);p.sendMessage("§aShard Drill given.");return true; }
