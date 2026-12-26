@@ -1,15 +1,26 @@
-MUNCHYSMP UPGRADE PROJECT 2.0.0
+MUNCHYSMP CORE 2.1.5 — SHOP + AUTOMATED SPAWNER UPDATE
 
-This ZIP is arranged for your existing GitHub repository layout:
-- .github/workflows/build.yml (at repository root)
-- MunchySMP/pom.xml and MunchySMP/src/... (inside MunchySMP folder)
+Upload the contents of this ZIP to the root of your existing GitHub repository, keeping the folders in place:
+- .github/workflows/
+- MunchySMP/
+- server-config/
 
-Upload/replace these files in your repository, keeping that exact folder layout.
-Then open GitHub -> Actions -> Build MunchySMP Core -> latest run. When it succeeds,
-download the MunchySMP-Core-2.0.0 artifact ZIP. Extract the JAR and upload it to
-Falix while the server is stopped. Back up the old JAR and plugins/MunchySMP data first.
+Allow GitHub to replace matching files. Do not delete your live server JAR yet.
 
-IMPORTANT: This is source code, not a prebuilt JAR. Maven was unavailable in the
-preparation environment, so this project has NOT been compiled or tested here.
-Read MunchySMP/README.md and MunchySMP/ANTICHEAT-SETUP.md for implemented features,
-known limitations and the recommended GrimAC/Paper anti-xray setup.
+New automated shop-spawner system:
+- Right-click a purchased/issued custom spawner to open its purple storage GUI.
+- It generates 1–3 random item drops every 30 seconds while its chunk is loaded.
+- Stacked spawners generate 1–3 drops per spawner in the stack (up to the existing 10x stack limit).
+- Drops are stored in the spawner; use Collect Available Drops to transfer unfiltered items.
+- Item Filters mark drops that should not be collected. Filtered items remain stored and can be collected after the filter is turned off.
+- Storage and filters are saved in plugins/MunchySMP/automated-spawners.yml.
+- The placed custom spawner does not also spawn vanilla mobs, preventing duplicate production.
+- Only the owner (or an admin) can open or break the spawner. Breaking it returns the spawner and stored drops.
+
+Build instructions:
+1. Open GitHub -> Actions.
+2. Run the latest "Build MunchySMP Core" workflow (or wait for the push build).
+3. Confirm the workflow succeeds before downloading its artifact.
+4. Back up the current plugin JAR and plugins/MunchySMP data before installing the new JAR.
+
+IMPORTANT: This source archive has not been compiled in this preparation environment because Maven is unavailable. The GitHub Actions build is the required compile check. Do not install it unless that build succeeds.

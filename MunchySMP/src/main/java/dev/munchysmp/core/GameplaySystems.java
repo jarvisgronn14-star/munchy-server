@@ -16,10 +16,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.Statistic;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
 
@@ -31,9 +28,9 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Persistent progression, player-market and stacked-spawner systems. */
 public final class GameplaySystems implements CommandExecutor, Listener {
     private final MunchySMP plugin;
-    private final File shardsFile, shopsFile, kitsFile, spawnerDataFile;
-    private final YamlConfiguration shards, shops, kits, spawnerData;
-    private final NamespacedKey spawnerType, spawnerCount, marketListingId, spawnerFilters;
+    private final File shardsFile, shopsFile, kitsFile;
+    private final YamlConfiguration shards, shops, kits;
+    private final NamespacedKey spawnerType, spawnerCount, marketListingId;
     private static final String MARKET_TITLE = "§5§lMunchySMP Player Market";
     private final Map<UUID, Map<String, Long>> kitCooldowns = new HashMap<>();
     private final File cooldownFile;
@@ -42,17 +39,15 @@ public final class GameplaySystems implements CommandExecutor, Listener {
 
     public GameplaySystems(MunchySMP plugin) {
         this.plugin = plugin;
-        shardsFile = file("shards.yml"); shopsFile = file("player-shops.yml"); kitsFile = file("kits.yml"); spawnerDataFile = file("spawner-storage.yml");
+        shardsFile = file("shards.yml"); shopsFile = file("player-shops.yml"); kitsFile = file("kits.yml");
         cooldownFile = file("kit-cooldowns.yml");
         shards = YamlConfiguration.loadConfiguration(shardsFile);
         shops = YamlConfiguration.loadConfiguration(shopsFile);
         kits = YamlConfiguration.loadConfiguration(kitsFile);
-        spawnerData = YamlConfiguration.loadConfiguration(spawnerDataFile);
         cooldowns = YamlConfiguration.loadConfiguration(cooldownFile);
         spawnerType = new NamespacedKey(plugin, "stacked_spawner_type");
         spawnerCount = new NamespacedKey(plugin, "stacked_spawner_count");
         marketListingId = new NamespacedKey(plugin, "market_listing_id");
-        spawnerFilters = new NamespacedKey(plugin, "munchy_spawner_filters");
         for (String id : cooldowns.getKeys(false)) {
             try {
                 UUID uuid = UUID.fromString(id);
@@ -62,7 +57,6 @@ public final class GameplaySystems implements CommandExecutor, Listener {
             } catch (Exception ignored) { }
         }
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, this::produceSpawnerDrops, 600L, 600L);
     }
 
     private File file(String name) { plugin.getDataFolder().mkdirs(); return new File(plugin.getDataFolder(), name); }
@@ -214,179 +208,37 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         ItemStack item = new ItemStack(Material.SPAWNER, amount); var meta = item.getItemMeta(); meta.setDisplayName("§5" + type.name() + " Spawner"); meta.getPersistentDataContainer().set(spawnerType, PersistentDataType.STRING, type.name()); item.setItemMeta(meta); target.getInventory().addItem(item); msg(sender, "&aGave " + amount + " " + type.name() + " spawner(s)."); return true;
     }
 
-    private static final class SpawnerMenuHolder implements InventoryHolder {
-        private final Location location; private final boolean filter; private Inventory inventory;
-        private SpawnerMenuHolder(Location location, boolean filter) { this.location = location.clone(); this.filter = filter; }
-        @Override public Inventory getInventory() { return inventory; }
-    }
-
-    private String spawnerPath(Location l) {
-        return "spawners." + l.getWorld().getName() + "." + l.getBlockX() + "." + l.getBlockY() + "." + l.getBlockZ();
-    }
-
     @EventHandler public void onSpawnerPlace(BlockPlaceEvent event) {
         ItemStack item = event.getItemInHand(); if (event.getBlockPlaced().getType() != Material.SPAWNER || !item.hasItemMeta()) return;
         String mob = item.getItemMeta().getPersistentDataContainer().get(spawnerType, PersistentDataType.STRING); if (mob == null) return;
         Block block = event.getBlockPlaced(); if (!(block.getState() instanceof CreatureSpawner spawner)) return;
-        try {
-            spawner.setSpawnedType(EntityType.valueOf(mob));
-            spawner.getPersistentDataContainer().set(spawnerType, PersistentDataType.STRING, mob);
-            spawner.getPersistentDataContainer().set(spawnerCount, PersistentDataType.INTEGER, 1);
-            spawner.update(true, false);
-            String path = spawnerPath(block.getLocation());
-            if (!spawnerData.contains(path + ".contents")) spawnerData.set(path + ".contents", new ArrayList<>());
-            if (!spawnerData.contains(path + ".filters")) spawnerData.set(path + ".filters", new ArrayList<>());
-            save(spawnerData, spawnerDataFile);
-        } catch (Exception ex) { plugin.getLogger().warning("Could not initialise custom spawner: " + ex.getMessage()); }
+        try { spawner.setSpawnedType(EntityType.valueOf(mob)); spawner.getPersistentDataContainer().set(spawnerType, PersistentDataType.STRING, mob); spawner.getPersistentDataContainer().set(spawnerCount, PersistentDataType.INTEGER, 1); spawner.update(true, false); } catch (Exception ignored) { }
     }
 
-    @EventHandler public void onSpawnerInteract(PlayerInteractEvent event) {
-        if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getClickedBlock() == null || event.getClickedBlock().getType() != Material.SPAWNER) return;
+    @EventHandler public void onSpawnerStack(PlayerInteractEvent event) {
+        if (event.getClickedBlock() == null || event.getClickedBlock().getType() != Material.SPAWNER || event.getItem() == null || !event.getItem().hasItemMeta()) return;
+        String mob = event.getItem().getItemMeta().getPersistentDataContainer().get(spawnerType, PersistentDataType.STRING); if (mob == null) return;
         if (!(event.getClickedBlock().getState() instanceof CreatureSpawner spawner)) return;
-        String mob = spawner.getPersistentDataContainer().get(spawnerType, PersistentDataType.STRING);
-        if (mob == null) return;
-        ItemStack held = event.getItem();
-        if (held != null && held.hasItemMeta()) {
-            String heldMob = held.getItemMeta().getPersistentDataContainer().get(spawnerType, PersistentDataType.STRING);
-            if (heldMob != null) {
-                if (!mob.equals(heldMob)) { event.getPlayer().sendMessage("§cSpawner types must match."); return; }
-                int count = spawner.getPersistentDataContainer().getOrDefault(spawnerCount, PersistentDataType.INTEGER, 1);
-                if (count >= 10) { event.getPlayer().sendMessage("§cThis spawner is already at the 10x stack limit."); return; }
-                event.setCancelled(true); int add = Math.min(held.getAmount(), 10 - count); count += add;
-                spawner.getPersistentDataContainer().set(spawnerCount, PersistentDataType.INTEGER, count); spawner.update(true, false);
-                if (held.getAmount() == add) event.getPlayer().getInventory().setItem(event.getHand(), null); else held.setAmount(held.getAmount() - add);
-                event.getPlayer().sendMessage("§aSpawner upgraded to §e" + count + "x§a."); return;
-            }
-        }
-        event.setCancelled(true);
-        openSpawnerMenu(event.getPlayer(), event.getClickedBlock().getLocation());
-    }
-
-    private void openSpawnerMenu(Player player, Location location) {
-        String path = spawnerPath(location);
-        if (!(location.getBlock().getState() instanceof CreatureSpawner spawner)) return;
-        String mob = spawner.getSpawnedType().name();
-        SpawnerMenuHolder holder = new SpawnerMenuHolder(location, false);
-        Inventory inv = Bukkit.createInventory(holder, 54, "§5§l" + prettyMob(mob) + " Spawner"); holder.inventory = inv;
-        ConfigurationSection contents = spawnerData.getConfigurationSection(path + ".contents");
-        if (contents != null) for (String key : contents.getKeys(false)) {
-            try { int slot = Integer.parseInt(key); ItemStack stack = contents.getItemStack(key); if (slot >= 0 && slot < 45 && stack != null) inv.setItem(slot, stack); } catch (NumberFormatException ignored) { }
-        }
-        inv.setItem(49, menuItem(Material.HOPPER, "§d§lItem Filters", "§7Choose which mob drops to collect."));
-        inv.setItem(53, menuItem(Material.BARRIER, "§cClose", "§7Close this spawner."));
-        player.openInventory(inv);
-    }
-
-    private void openSpawnerFilters(Player player, Location location) {
-        if (!(location.getBlock().getState() instanceof CreatureSpawner spawner)) return;
-        String mob = spawner.getSpawnedType().name(); String path = spawnerPath(location);
-        SpawnerMenuHolder holder = new SpawnerMenuHolder(location, true);
-        Inventory inv = Bukkit.createInventory(holder, 27, "§5§lSpawner Item Filters"); holder.inventory = inv;
-        Set<Material> filtered = new HashSet<>(); for (String name : spawnerData.getStringList(path + ".filters")) try { filtered.add(Material.valueOf(name)); } catch (Exception ignored) { }
-        List<ItemStack> drops = possibleSpawnerDrops(mob); int slot = 0;
-        for (ItemStack drop : drops) {
-            if (slot >= 18) break;
-            ItemStack icon = drop.clone(); var meta = icon.getItemMeta(); boolean blocked = filtered.contains(icon.getType());
-            meta.setDisplayName((blocked ? "§c[NOT COLLECTED] " : "§a[COLLECTING] ") + prettyMob(icon.getType().name()));
-            meta.setLore(List.of(blocked ? "§7Click to start collecting this item." : "§7Click to stop collecting this item.")); icon.setItemMeta(meta); inv.setItem(slot++, icon);
-        }
-        inv.setItem(22, menuItem(Material.ARROW, "§eBack to Storage", "§7Return to stored drops."));
-        player.openInventory(inv);
-    }
-
-    private ItemStack menuItem(Material material, String name, String lore) { ItemStack item = new ItemStack(material); var meta = item.getItemMeta(); meta.setDisplayName(name); meta.setLore(List.of(lore)); item.setItemMeta(meta); return item; }
-    private String prettyMob(String raw) { String[] parts = raw.toLowerCase(Locale.ROOT).split("_"); StringJoiner out = new StringJoiner(" "); for (String part : parts) out.add(Character.toUpperCase(part.charAt(0)) + part.substring(1)); return out.toString(); }
-
-    @EventHandler public void onCustomSpawnerBreak(BlockBreakEvent event) {
-        Block block = event.getBlock(); if (block.getType() != Material.SPAWNER || !(block.getState() instanceof CreatureSpawner spawner)) return;
-        String mob = spawner.getPersistentDataContainer().get(spawnerType, PersistentDataType.STRING); if (mob == null) return;
-        event.setDropItems(false);
-        ItemStack spawnerItem = new ItemStack(Material.SPAWNER); var meta = spawnerItem.getItemMeta();
-        meta.setDisplayName("§5" + prettyMob(mob) + " Spawner"); meta.getPersistentDataContainer().set(spawnerType, PersistentDataType.STRING, mob); spawnerItem.setItemMeta(meta);
-        block.getWorld().dropItemNaturally(block.getLocation(), spawnerItem);
-        String path = spawnerPath(block.getLocation()); ConfigurationSection contents = spawnerData.getConfigurationSection(path + ".contents");
-        if (contents != null) for (String key : contents.getKeys(false)) { ItemStack item = contents.getItemStack(key); if (item != null) block.getWorld().dropItemNaturally(block.getLocation(), item); }
-        spawnerData.set(path, null); save(spawnerData, spawnerDataFile);
-    }
-
-    @EventHandler public void onSpawnerMenuClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof SpawnerMenuHolder holder)) return;
-        event.setCancelled(true); if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() != event.getView().getTopInventory()) return;
-        String path = spawnerPath(holder.location);
-        if (holder.filter) {
-            if (event.getSlot() == 22) { openSpawnerMenu(player, holder.location); return; }
-            ItemStack clicked = event.getCurrentItem(); if (clicked == null || clicked.getType().isAir()) return;
-            List<String> filters = new ArrayList<>(spawnerData.getStringList(path + ".filters"));
-            if (filters.contains(clicked.getType().name())) filters.remove(clicked.getType().name()); else filters.add(clicked.getType().name());
-            spawnerData.set(path + ".filters", filters); save(spawnerData, spawnerDataFile); openSpawnerFilters(player, holder.location); return;
-        }
-        if (event.getSlot() == 49) { openSpawnerFilters(player, holder.location); return; }
-        if (event.getSlot() == 53) { player.closeInventory(); return; }
-        int slot = event.getSlot(); if (slot < 0 || slot >= 45) return;
-        ItemStack stored = event.getCurrentItem(); if (stored == null || stored.getType().isAir()) return;
-        Inventory preview = Bukkit.createInventory(null, 36);
-        preview.setContents(player.getInventory().getStorageContents());
-        Map<Integer, ItemStack> overflow = preview.addItem(stored.clone());
-        if (!overflow.isEmpty()) { player.sendMessage("§cMake room in your inventory first."); return; }
-        player.getInventory().setStorageContents(preview.getContents());
-        event.getView().getTopInventory().setItem(slot, null); saveSpawnerInventory(holder.location, event.getView().getTopInventory());
-    }
-
-    @EventHandler public void onSpawnerMenuClose(InventoryCloseEvent event) {
-        if (event.getInventory().getHolder() instanceof SpawnerMenuHolder holder && !holder.filter) saveSpawnerInventory(holder.location, event.getInventory());
-    }
-
-    private void saveSpawnerInventory(Location location, Inventory inventory) {
-        String path = spawnerPath(location) + ".contents"; spawnerData.set(path, null);
-        for (int i = 0; i < 45; i++) { ItemStack item = inventory.getItem(i); if (item != null && !item.getType().isAir()) spawnerData.set(path + "." + i, item); }
-        save(spawnerData, spawnerDataFile);
-    }
-
-    private List<ItemStack> possibleSpawnerDrops(String mob) {
-        return switch (mob) {
-            case "SKELETON", "STRAY", "WITHER_SKELETON" -> List.of(new ItemStack(Material.BONE), new ItemStack(Material.ARROW));
-            case "COW" -> List.of(new ItemStack(Material.LEATHER), new ItemStack(Material.BEEF));
-            case "PIG" -> List.of(new ItemStack(Material.PORKCHOP));
-            case "SPIDER", "CAVE_SPIDER" -> List.of(new ItemStack(Material.STRING), new ItemStack(Material.SPIDER_EYE));
-            case "CREEPER" -> List.of(new ItemStack(Material.GUNPOWDER));
-            case "BLAZE" -> List.of(new ItemStack(Material.BLAZE_ROD));
-            case "IRON_GOLEM" -> List.of(new ItemStack(Material.IRON_INGOT), new ItemStack(Material.POPPY));
-            case "ZOMBIFIED_PIGLIN", "ZOMBIE_PIGMAN" -> List.of(new ItemStack(Material.ROTTEN_FLESH), new ItemStack(Material.GOLD_NUGGET));
-            case "ZOMBIE", "HUSK", "DROWNED" -> List.of(new ItemStack(Material.ROTTEN_FLESH));
-            case "ENDERMAN" -> List.of(new ItemStack(Material.ENDER_PEARL));
-            case "GHAST" -> List.of(new ItemStack(Material.GHAST_TEAR));
-            case "WITCH" -> List.of(new ItemStack(Material.REDSTONE), new ItemStack(Material.GLOWSTONE_DUST), new ItemStack(Material.SUGAR), new ItemStack(Material.STICK));
-            default -> List.of(new ItemStack(Material.BONE));
-        };
-    }
-
-    private void produceSpawnerDrops() {
-        for (World world : Bukkit.getWorlds()) for (org.bukkit.block.BlockState state : world.getLoadedChunks().length == 0 ? new org.bukkit.block.BlockState[0] : Arrays.stream(world.getLoadedChunks()).flatMap(chunk -> Arrays.stream(chunk.getTileEntities())).toArray(org.bukkit.block.BlockState[]::new)) {
-            if (!(state instanceof CreatureSpawner spawner)) continue;
-            String mob = spawner.getPersistentDataContainer().get(spawnerType, PersistentDataType.STRING); if (mob == null) continue;
-            String path = spawnerPath(spawner.getLocation()); Set<String> filters = new HashSet<>(spawnerData.getStringList(path + ".filters"));
-            List<ItemStack> possible = possibleSpawnerDrops(mob).stream().filter(item -> !filters.contains(item.getType().name())).toList();
-            if (possible.isEmpty()) continue;
-            List<ItemStack> stored = new ArrayList<>(); ConfigurationSection section = spawnerData.getConfigurationSection(path + ".contents");
-            if (section != null) for (String key : section.getKeys(false)) { ItemStack item = section.getItemStack(key); if (item != null) stored.add(item.clone()); }
-            int amount = 1 + ThreadLocalRandom.current().nextInt(3);
-            for (int i = 0; i < amount; i++) {
-                ItemStack drop = possible.get(ThreadLocalRandom.current().nextInt(possible.size())).clone();
-                boolean merged = false; for (ItemStack current : stored) if (current.isSimilar(drop) && current.getAmount() < current.getMaxStackSize()) { current.setAmount(current.getAmount() + 1); merged = true; break; }
-                if (!merged && stored.size() < 45) stored.add(drop);
-            }
-            spawnerData.set(path + ".contents", null); for (int i = 0; i < stored.size(); i++) spawnerData.set(path + ".contents." + i, stored.get(i));
-        }
-        save(spawnerData, spawnerDataFile);
+        String existing = spawner.getPersistentDataContainer().get(spawnerType, PersistentDataType.STRING); if (!mob.equals(existing)) { event.getPlayer().sendMessage("§cSpawner types must match."); return; }
+        int count = spawner.getPersistentDataContainer().getOrDefault(spawnerCount, PersistentDataType.INTEGER, 1); if (count >= 10) { event.getPlayer().sendMessage("§cThis spawner is already at the 10x stack limit."); return; }
+        event.setCancelled(true); int add = Math.min(event.getItem().getAmount(), 10 - count); count += add; spawner.getPersistentDataContainer().set(spawnerCount, PersistentDataType.INTEGER, count); spawner.update(true, false);
+        if (event.getItem().getAmount() == add) event.getPlayer().getInventory().setItem(event.getHand(), null); else event.getItem().setAmount(event.getItem().getAmount() - add);
+        event.getPlayer().sendMessage("§aSpawner upgraded to §e" + count + "x§a.");
     }
 
     @EventHandler public void onStackedSpawnerSpawn(SpawnerSpawnEvent event) {
-        CreatureSpawner spawner = event.getSpawner(); if (spawner == null) return;
-        if (spawner.getPersistentDataContainer().has(spawnerType, PersistentDataType.STRING)) { event.setCancelled(true); return; }
+        CreatureSpawner spawner = event.getSpawner();
+        if (spawner == null) return;
         int stack = spawner.getPersistentDataContainer().getOrDefault(spawnerCount, PersistentDataType.INTEGER, 1);
         if (stack <= 1) return;
-        EntityType type = spawner.getSpawnedType(); Location base = event.getLocation();
-        for (int i = 1; i < Math.min(stack, 10); i++) { double angle = (Math.PI * 2 * i) / Math.min(stack, 10); Location at = base.clone().add(Math.cos(angle) * 1.2, 0, Math.sin(angle) * 1.2); event.getLocation().getWorld().spawnEntity(at, type); }
+        EntityType type = spawner.getSpawnedType();
+        Location base = event.getLocation();
+        // The vanilla spawn is the first mob; add at most nine more for a 10x stack.
+        for (int i = 1; i < Math.min(stack, 10); i++) {
+            double angle = (Math.PI * 2 * i) / Math.min(stack, 10);
+            Location at = base.clone().add(Math.cos(angle) * 1.2, 0, Math.sin(angle) * 1.2);
+            event.getLocation().getWorld().spawnEntity(at, type);
+        }
     }
 
     @EventHandler public void onShardMine(BlockBreakEvent event) {
