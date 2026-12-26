@@ -102,11 +102,23 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "admin" -> { attachment.setPermission("munchysmp.admin", true); attachment.setPermission("munchysmp.rank", true); attachment.setPermission("munchysmp.staff", true); attachment.setPermission("munchysmp.mod", true); }
             case "moderator", "mod" -> { attachment.setPermission("munchysmp.mod", true); attachment.setPermission("munchysmp.staff", true); }
             case "helper" -> attachment.setPermission("munchysmp.helper", true);
+            case "pig+" -> { for (String tier : List.of("member","vip","elite","god","prime","pig","pig+")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "pig" -> { for (String tier : List.of("member","vip","elite","god","prime","pig")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "prime" -> { for (String tier : List.of("member","vip","elite","god","prime")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "god" -> { for (String tier : List.of("member","vip","elite","god")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "elite" -> { for (String tier : List.of("member","vip","elite")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "vip" -> { for (String tier : List.of("member","vip")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "member", "default" -> attachment.setPermission("munchysmp.kit.member", true);
         }
         attachments.put(p.getUniqueId(), attachment);
-        // Permissions are granted by rank-specific permission nodes in plugin.yml; OP remains independently powerful.
         p.setDisplayName(p.getName());
-        p.setPlayerListName(MunchySMP.color(switch(rank.toLowerCase(Locale.ROOT)) { case "owner" -> "&4[OWNER] "; case "admin" -> "&c[ADMIN] "; case "moderator", "mod" -> "&5[MOD] "; case "helper" -> "&a[HELPER] "; default -> "&7"; }) + p.getName());
+        p.setPlayerListName(MunchySMP.color(switch(rank.toLowerCase(Locale.ROOT)) {
+            case "owner" -> "&4[OWNER] "; case "admin" -> "&c[ADMIN] "; case "moderator", "mod" -> "&5[MOD] ";
+            case "helper" -> "&a[HELPER] "; case "member", "default" -> "&7[MEMBER] ";
+            case "vip" -> "&a[VIP] "; case "elite" -> "&b[ELITE] "; case "god" -> "&6[GOD] ";
+            case "prime" -> "&d[PRIME] "; case "pig" -> "&5[PIG] "; case "pig+" -> "&c&l[PIG+] ";
+            default -> "&7";
+        }) + p.getName());
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
@@ -252,9 +264,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
         switch (cmd) {
             case "setrank" -> {
                 if (!allowed(sender,"munchysmp.rank")) return true;
-                if (args.length<2) { sender.sendMessage("§e/setrank <player> <owner|admin|moderator|helper|default>"); return true; }
+                if (args.length<2) { sender.sendMessage("§e/setrank <player> <member|vip|elite|god|prime|pig|pig+|owner|admin|moderator|helper|default>"); return true; }
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String rank=args[1].toLowerCase(Locale.ROOT);
-                if (!Set.of("owner","admin","moderator","mod","helper","default").contains(rank)) { sender.sendMessage("§cUnknown rank."); return true; }
+                if (!Set.of("owner","admin","moderator","mod","helper","default","member","vip","elite","god","prime","pig","pig+").contains(rank)) { sender.sendMessage("§cUnknown rank."); return true; }
                 ranks.put(target.getUniqueId(),rank); rankData.set(target.getUniqueId().toString(),rank); save(rankData,rankFile);
                 if(target.isOnline()) applyRank(target.getPlayer()); sender.sendMessage("§aSet "+target.getName()+"'s rank to "+rank+"."); return true;
             }
