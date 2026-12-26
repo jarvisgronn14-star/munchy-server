@@ -1,5 +1,6 @@
 package dev.munchysmp.core;
 
+import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.command.*;
@@ -246,6 +247,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         Objective objective = board.getObjective("munchy");
         if (objective == null) objective = board.registerNewObjective("munchy", Criteria.DUMMY, MunchySMP.color("&5&lMUNCHYSMP"));
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+        objective.numberFormat(NumberFormat.blank());
         for (String old : new HashSet<>(board.getEntries())) board.resetScores(old);
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
         long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
