@@ -1,0 +1,34 @@
+name: MunchySMP
+version: 1.0.0
+main: dev.munchysmp.core.MunchySMP
+api-version: '1.21'
+author: MunchySMP
+description: MunchySMP economy, item worth and farming META foundation.
+commands:
+  worth:
+    description: Check the sell value of an item, your hand, or your inventory.
+    usage: /worth [item|hand|inventory]
+    aliases: [value]
+  sell:
+    description: Sell items from your hand or inventory.
+    usage: /sell <hand|all>
+  bal:
+    description: Check your balance or another player's balance.
+    usage: /bal [player]
+    aliases: [balance, money]
+  pay:
+    description: Pay another online player.
+    usage: /pay <player> <amount>
+  munchysmp:
+    description: MunchySMP administration commands.
+    usage: /munchysmp <reload|setworth>
+permissions:
+  munchysmp.admin:
+    description: Access MunchySMP administration commands.
+    default: op
+  munchysmp.sell:
+    description: Use the sell commands.
+    default: true
+  munchysmp.worth:
+    description: Use the worth command.
+    default: true
