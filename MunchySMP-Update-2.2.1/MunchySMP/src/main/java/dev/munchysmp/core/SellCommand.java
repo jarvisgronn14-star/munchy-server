@@ -17,7 +17,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
 
-/** Deposit items, review the total, then explicitly confirm a sale. */
+/** Deposit items and automatically sell priced items when the player closes the deposit. */
 public final class SellCommand implements org.bukkit.command.CommandExecutor, Listener {
     private final MunchySMP plugin;
     private final Map<UUID, Inventory> sessions = new HashMap<>();
@@ -36,8 +36,10 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
     }
 
     private Inventory newDeposit(Player player) {
-        Inventory inv = Bukkit.createInventory(new SellHolder(false), 54, "§5§lSell - Deposit Items");
-        inv.setItem(45, button(Material.BARRIER, "&cClose", "&7Your items will be returned."));
+        SellHolder holder = new SellHolder(false);
+        Inventory inv = Bukkit.createInventory(holder, 54, "§5§lSell - Deposit Items");
+        holder.inventory = inv;
+        inv.setItem(45, button(Material.LIME_CONCRETE, "&a&lSell & Close", "&7Close the menu to sell your items."));
         inv.setItem(49, button(Material.EMERALD, "&a&lReview Sale", "&7Check the total before selling."));
         inv.setItem(53, button(Material.PAPER, "&dHow to Sell", "&7Place items in the top slots.", "&7Then click Review Sale."));
         sessions.put(player.getUniqueId(), inv);
@@ -45,8 +47,10 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
     }
 
     private void openDeposit(Player player) {
-        Inventory inv = sessions.computeIfAbsent(player.getUniqueId(), id -> newDeposit(player));
-        if (!(inv.getHolder() instanceof SellHolder)) inv = newDeposit(player);
+        Inventory inv = sessions.get(player.getUniqueId());
+        if (inv == null || !(inv.getHolder() instanceof SellHolder holder) || holder.confirm) {
+            inv = newDeposit(player);
+        }
         player.openInventory(inv);
     }
 
@@ -76,13 +80,18 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         if (deposit == null) return;
         double value = total(player, deposit);
         int count = countPriced(deposit);
-        Inventory confirm = Bukkit.createInventory(new SellHolder(true), 27, "§5§lConfirm Your Sale");
+        SellHolder holder = new SellHolder(true);
+        Inventory confirm = Bukkit.createInventory(holder, 27, "§5§lConfirm Your Sale");
+        holder.inventory = confirm;
         confirm.setItem(11, button(Material.LIME_CONCRETE, "&a&lCONFIRM SALE", "&7Sell " + count + " priced items."));
         confirm.setItem(13, button(Material.GOLD_INGOT, "&eSale Total: &a" + plugin.money(value), "&7Only items with a sell price are sold."));
         confirm.setItem(15, button(Material.RED_CONCRETE, "&c&lCANCEL", "&7Return to your deposit."));
         transitioning.add(player.getUniqueId());
-        player.openInventory(confirm);
-        transitioning.remove(player.getUniqueId());
+        try {
+            player.openInventory(confirm);
+        } finally {
+            transitioning.remove(player.getUniqueId());
+        }
     }
 
     private void completeSale(Player player) {
@@ -138,7 +147,7 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         if (raw >= 0 && raw < 54) {
             if (raw >= 45) {
                 event.setCancelled(true);
-                if (raw == 45) player.closeInventory();
+                if (raw == 45) completeSale(player);
                 if (raw == 49) openConfirm(player);
             } else if (event.isShiftClick()) event.setCancelled(true);
         } else if (event.isShiftClick()) {
@@ -177,8 +186,7 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
     @EventHandler public void close(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player player) || !(event.getInventory().getHolder() instanceof SellHolder holder) || holder.confirm) return;
         if (transitioning.contains(player.getUniqueId())) return;
-        Inventory session = sessions.remove(player.getUniqueId());
-        if (session != null) returnContents(player, session);
+        if (sessions.containsKey(player.getUniqueId())) completeSale(player);
     }
 
     @EventHandler public void quit(PlayerQuitEvent event) {
@@ -200,7 +208,8 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
 
     private static final class SellHolder implements InventoryHolder {
         private final boolean confirm;
+        private Inventory inventory;
         private SellHolder(boolean confirm) { this.confirm = confirm; }
-        @Override public Inventory getInventory() { return null; }
+        @Override public Inventory getInventory() { return inventory; }
     }
 }
