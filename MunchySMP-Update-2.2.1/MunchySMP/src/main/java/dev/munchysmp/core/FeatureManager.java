@@ -114,7 +114,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "media+" -> { attachment.setPermission("munchysmp.kit.media", true); attachment.setPermission("munchysmp.kit.media+", true); }
         }
         attachments.put(p.getUniqueId(), attachment);
-        p.setDisplayName(p.getName());
+        p.setDisplayName(rankPrefix(p) + p.getName());
         p.setPlayerListName(rankPrefix(p) + p.getName());
         p.setPlayerListOrder(rankOrder(rank));
         updateTab(p);
