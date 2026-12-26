@@ -21,7 +21,6 @@ public final class OrdersCommand implements CommandExecutor, Listener {
     private final Map<UUID, Material> awaitingDetails = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Integer> pickerPages = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID,String> searches = new java.util.concurrent.ConcurrentHashMap<>();
-    private final Map<UUID,Boolean> mineOnly = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID,Boolean> highFirst = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID,Integer> orderPages = new java.util.concurrent.ConcurrentHashMap<>();
     private final Set<UUID> awaitingSearch = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -31,10 +30,10 @@ public final class OrdersCommand implements CommandExecutor, Listener {
     private void msg(Player p,String s){p.sendMessage(plugin.message(s));}
     private ItemStack named(Material m,String title,List<String> lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(title);meta.setLore(lore);i.setItemMeta(meta);return i;}
     private void open(Player p){
-        UUID u=p.getUniqueId();String q=searches.getOrDefault(u,"");boolean mine=mineOnly.getOrDefault(u,false);boolean desc=highFirst.getOrDefault(u,false);
+        UUID u=p.getUniqueId();String q=searches.getOrDefault(u,"");boolean desc=highFirst.getOrDefault(u,false);
         List<String> ids=new ArrayList<>();ConfigurationSection sec=data.getConfigurationSection("orders");
         if(sec!=null)for(String id:sec.getKeys(false)){String path="orders."+id;Material m=Material.matchMaterial(data.getString(path+".material","STONE"));if(m==null||!m.isItem())continue;
-            if(mine&&!u.toString().equals(data.getString(path+".owner")))continue;if(!q.isEmpty()&&!WorthCommand.pretty(m).toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT)))continue;ids.add(id);}
+if(!q.isEmpty()&&!WorthCommand.pretty(m).toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT)))continue;ids.add(id);}
         ids.sort((x,y)->{int c=Double.compare(data.getDouble("orders."+x+".price-each"),data.getDouble("orders."+y+".price-each"));return desc?-c:c;});
         int max=Math.max(0,(ids.size()-1)/45);int pg=Math.max(0,Math.min(orderPages.getOrDefault(u,0),max));orderPages.put(u,pg);Inventory inv=Bukkit.createInventory(null,54,TITLE);int start=pg*45;
         for(int n=start;n<Math.min(ids.size(),start+45);n++){String id=ids.get(n),path="orders."+id;Material m=Material.matchMaterial(data.getString(path+".material","STONE"));if(m==null)continue;
@@ -43,7 +42,6 @@ public final class OrdersCommand implements CommandExecutor, Listener {
         if(ids.isEmpty())inv.setItem(22,named(Material.BOOK,"§cNo matching orders",List.of("§7Try another search or clear filters.")));
         inv.setItem(45,named(Material.OAK_SIGN,"§eSearch orders",List.of("§7Current: "+(q.isEmpty()?"All items":q),"§eClick and type in chat")));
         inv.setItem(46,named(Material.BARRIER,"§cClear search",List.of("§7Show all orders")));
-        inv.setItem(47,named(Material.PLAYER_HEAD,mine?"§aMy Orders: ON":"§fMy Orders: OFF",List.of("§7Toggle your own orders")));
         inv.setItem(48,named(Material.HOPPER,desc?"§eSort: Highest to Lowest":"§eSort: Cheapest to Highest",List.of("§7Sort by price each")));
         inv.setItem(49,named(Material.EMERALD,"§dCreate a buy order",List.of("§7Click to choose an item","§7Then enter amount and price in chat")));
         inv.setItem(51,named(Material.ARROW,"§dPrevious page",List.of("§7Page "+(pg+1)+"/"+(max+1))));inv.setItem(53,named(Material.ARROW,"§dNext page",List.of("§7Page "+(pg+1)+"/"+(max+1))));p.openInventory(inv);
@@ -60,7 +58,7 @@ public final class OrdersCommand implements CommandExecutor, Listener {
         if(PICKER_TITLE.equals(title)){if(item==null||item.getType().isAir())return;if(raw==45){openPicker(p,pickerPages.getOrDefault(p.getUniqueId(),0)-1);return;}if(raw==53){openPicker(p,pickerPages.getOrDefault(p.getUniqueId(),0)+1);return;}if(raw==49){p.closeInventory();return;}if(raw<0||raw>=45)return;Material chosen=item.getType();awaitingDetails.put(p.getUniqueId(),chosen);p.closeInventory();p.sendMessage(plugin.message("&eFor "+WorthCommand.pretty(chosen)+", type amount and price each in chat (example: 64 25). Type cancel to stop."));return;}
         if(raw<0||raw>=54)return;UUID u=p.getUniqueId();
         if(raw==45){awaitingSearch.add(u);p.closeInventory();p.sendMessage(plugin.message("&eType an item name to search orders, or clear to show all orders."));return;}
-        if(raw==46){searches.remove(u);orderPages.put(u,0);open(p);return;}if(raw==47){mineOnly.put(u,!mineOnly.getOrDefault(u,false));orderPages.put(u,0);open(p);return;}
+        if(raw==46){searches.remove(u);orderPages.put(u,0);open(p);return;}
         if(raw==48){highFirst.put(u,!highFirst.getOrDefault(u,false));orderPages.put(u,0);open(p);return;}if(raw==49){openPicker(p);return;}if(raw==51){orderPages.put(u,orderPages.getOrDefault(u,0)-1);open(p);return;}if(raw==53){orderPages.put(u,orderPages.getOrDefault(u,0)+1);open(p);return;}
         if(raw>=45||item==null||!item.hasItemMeta()||item.getItemMeta().getLore()==null)return;for(String line:item.getItemMeta().getLore())if(line.startsWith("§8Order: ")){String id=line.substring("§8Order: ".length());if(u.toString().equals(data.getString("orders."+id+".owner")))cancelOrder(p,id);else fulfil(p,id);return;}
     }
