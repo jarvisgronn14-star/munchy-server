@@ -1,0 +1,22 @@
+MunchySMP 2.2.7
+
+Orders
+- /order is now an alias for /orders and opens the same buy-orders GUI.
+
+Leaderboards
+- Added /baltop with a GUI ranking players by money.
+- Added /lead boards and /leaderboards with GUI rankings for blocks broken, blocks placed, shards, kills, deaths, and playtime.
+- Blocks broken and placed are tracked from this update onward. Existing Minecraft kill, death, and playtime statistics are used.
+
+Number formatting
+- Currency and large counts now use compact suffixes: 1k, 1M, 1B, and 1T.
+- Money is green and shards are purple in the player sidebar.
+
+TAB and crates
+- TAB shows the Java server IP, current online players, and the saved peak online count.
+- Player names include ping in milliseconds alongside the existing rank prefix.
+- The sidebar shows crate key counts with coloured tier labels.
+- /crates now uses white, yellow, red, and purple shulker boxes for Common, Gold, Mythic, and Amethyst crates.
+
+Owner setup
+- Use /tabip <java-server-ip> to set the exact Java address shown in TAB.
