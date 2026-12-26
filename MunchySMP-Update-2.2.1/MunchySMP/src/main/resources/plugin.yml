@@ -115,8 +115,8 @@ commands:
     description: View shard balance or add test shards to your own owner balance.
     usage: /shards [give <amount>]
   eco:
-    description: Owner-only economy testing command.
-    usage: /eco give <amount>
+    description: Owner-only economy management command.
+    usage: /eco <give|take> [player] <amount>
   kit:
     description: Claim a kit.
     usage: /kit <starter|pvp|farmer>
