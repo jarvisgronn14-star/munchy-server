@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.2.8
+version: 2.2.9
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -138,6 +138,15 @@ commands:
   tabip:
     description: Set the Java server IP shown in the player list.
     usage: /tabip <java-server-ip>
+  clientinfo:
+    description: View the last client brand and mod information reported by a player.
+    usage: /clientinfo <player>
+  ipcheck:
+    description: View a player's last recorded connection IP.
+    usage: /ipcheck <player>
+  ipban:
+    description: IP-ban a player using their last recorded connection IP.
+    usage: /ipban <player> [reason]
   playershop:
     description: Create and manage player market listings.
     usage: /playershop [gui|list|create <price>|buy <id>|remove <id>]
