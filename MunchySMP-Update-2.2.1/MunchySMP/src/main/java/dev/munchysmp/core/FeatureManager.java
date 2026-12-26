@@ -106,6 +106,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "moderator", "mod" -> { attachment.setPermission("munchysmp.mod", true); attachment.setPermission("munchysmp.staff", true); }
             case "helper" -> attachment.setPermission("munchysmp.helper", true);
             case "pig+" -> { for (String tier : List.of("member","vip","elite","god","prime","pig","pig+")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "media", "media+" -> attachment.setPermission("munchysmp.member", true);
             case "pig" -> { for (String tier : List.of("member","vip","elite","god","prime","pig")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "prime" -> { for (String tier : List.of("member","vip","elite","god","prime")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "god" -> { for (String tier : List.of("member","vip","elite","god")) attachment.setPermission("munchysmp.kit." + tier, true); }
@@ -120,6 +121,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "helper" -> "&a[HELPER] "; case "member", "default" -> "&7[MEMBER] ";
             case "vip" -> "&a[VIP] "; case "elite" -> "&b[ELITE] "; case "god" -> "&6[GOD] ";
             case "prime" -> "&d[PRIME] "; case "pig" -> "&5[PIG] "; case "pig+" -> "&c&l[PIG+] ";
+            case "media" -> "&b[MEDIA] "; case "media+" -> "&d&l[MEDIA+] ";
+            case "media" -> "&b[MEDIA] "; case "media+" -> "&d&l[MEDIA+] ";
             default -> "&7";
         }) + p.getName());
         updateTab(p);
@@ -302,9 +305,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
         switch (cmd) {
             case "setrank" -> {
                 if (!allowed(sender,"munchysmp.rank")) return true;
-                if (args.length<2) { sender.sendMessage("§e/setrank <player> <member|vip|elite|god|prime|pig|pig+|owner|admin|moderator|helper|default>"); return true; }
+                if (args.length<2) { sender.sendMessage("§e/setrank <player> <member|vip|elite|god|prime|pig|pig+|media|media+|owner|admin|moderator|helper|default>"); return true; }
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String rank=args[1].toLowerCase(Locale.ROOT);
-                if (!Set.of("owner","admin","moderator","mod","helper","default","member","vip","elite","god","prime","pig","pig+").contains(rank)) { sender.sendMessage("§cUnknown rank."); return true; }
+                if (!Set.of("owner","admin","moderator","mod","helper","default","member","vip","elite","god","prime","pig","pig+","media","media+").contains(rank)) { sender.sendMessage("§cUnknown rank."); return true; }
                 ranks.put(target.getUniqueId(),rank); rankData.set(target.getUniqueId().toString(),rank); save(rankData,rankFile);
                 if(target.isOnline()) applyRank(target.getPlayer()); sender.sendMessage("§aSet "+target.getName()+"'s rank to "+rank+"."); return true;
             }
