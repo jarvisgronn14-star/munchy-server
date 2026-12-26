@@ -20,7 +20,7 @@ import java.util.*;
 /** Deposit items and automatically sell priced items when the player closes the deposit. */
 public final class SellCommand implements org.bukkit.command.CommandExecutor, Listener {
     private final MunchySMP plugin;
-    private final Map<UUID, Inventory> sessions = new HashMap<>();
+    private final Map<UUID, Inventory> sessions = new java.util.concurrent.ConcurrentHashMap<>();
     private final Set<UUID> transitioning = new HashSet<>();
     private final SellMultiplierManager multipliers;
 
@@ -39,10 +39,9 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         SellHolder holder = new SellHolder(false);
         Inventory inv = Bukkit.createInventory(holder, 54, "§5§lSell - Deposit Items");
         holder.inventory = inv;
-        inv.setItem(45, button(Material.LIME_CONCRETE, "&a&lSell & Close", "&7Close the menu to sell your items."));
+        inv.setItem(45, button(Material.LIME_STAINED_GLASS_PANE, "&a&lSell & Close", "&7Close the menu to sell your items."));
         inv.setItem(49, button(Material.EMERALD, "&a&lReview Sale", "&7Check the total before selling."));
         inv.setItem(53, button(Material.PAPER, "&dHow to Sell", "&7Place items in the top slots.", "&7Then click Review Sale."));
-        sessions.put(player.getUniqueId(), inv);
         return inv;
     }
 
@@ -50,6 +49,7 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         Inventory inv = sessions.get(player.getUniqueId());
         if (inv == null || !(inv.getHolder() instanceof SellHolder holder) || holder.confirm) {
             inv = newDeposit(player);
+            sessions.put(player.getUniqueId(), inv);
         }
         player.openInventory(inv);
     }
@@ -83,9 +83,9 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         SellHolder holder = new SellHolder(true);
         Inventory confirm = Bukkit.createInventory(holder, 27, "§5§lConfirm Your Sale");
         holder.inventory = confirm;
-        confirm.setItem(11, button(Material.LIME_CONCRETE, "&a&lCONFIRM SALE", "&7Sell " + count + " priced items."));
+        confirm.setItem(11, button(Material.LIME_STAINED_GLASS_PANE, "&a&lYES - CONFIRM SALE", "&7Sell " + count + " priced items."));
         confirm.setItem(13, button(Material.GOLD_INGOT, "&eSale Total: &a" + plugin.money(value), "&7Only items with a sell price are sold."));
-        confirm.setItem(15, button(Material.RED_CONCRETE, "&c&lCANCEL", "&7Return to your deposit."));
+        confirm.setItem(15, button(Material.RED_STAINED_GLASS_PANE, "&c&lNO - CANCEL", "&7Return to your deposit."));
         transitioning.add(player.getUniqueId());
         try {
             player.openInventory(confirm);
