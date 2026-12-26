@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.3.0
+version: 2.3.1
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -120,7 +120,7 @@ commands:
     usage: /spawn [addshulker]
   shards:
     description: View shard balance or add test shards to your own owner balance.
-    usage: /shards [give <amount>]
+    usage: /shards [give <amount>|take <amount>|take <player> <amount>]
   eco:
     description: Owner-only economy management command.
     usage: /eco <give|take> [player] <amount>
