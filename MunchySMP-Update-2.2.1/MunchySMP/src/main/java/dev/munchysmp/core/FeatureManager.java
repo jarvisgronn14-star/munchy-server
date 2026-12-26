@@ -106,7 +106,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "moderator", "mod" -> { attachment.setPermission("munchysmp.mod", true); attachment.setPermission("munchysmp.staff", true); }
             case "helper" -> attachment.setPermission("munchysmp.helper", true);
             case "pig+" -> { for (String tier : List.of("member","vip","elite","god","prime","pig","pig+")) attachment.setPermission("munchysmp.kit." + tier, true); }
-            case "media", "media+" -> attachment.setPermission("munchysmp.member", true);
+            case "media" -> { attachment.setPermission("munchysmp.member", true); attachment.setPermission("munchysmp.kit.media", true); }
+            case "media+" -> { attachment.setPermission("munchysmp.member", true); attachment.setPermission("munchysmp.kit.media", true); attachment.setPermission("munchysmp.kit.media+", true); }
             case "pig" -> { for (String tier : List.of("member","vip","elite","god","prime","pig")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "prime" -> { for (String tier : List.of("member","vip","elite","god","prime")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "god" -> { for (String tier : List.of("member","vip","elite","god")) attachment.setPermission("munchysmp.kit." + tier, true); }
