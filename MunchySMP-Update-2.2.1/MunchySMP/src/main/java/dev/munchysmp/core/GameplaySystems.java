@@ -383,7 +383,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         if (ThreadLocalRandom.current().nextDouble() < plugin.getConfig().getDouble("shards.drop-chance", 0.025)) {
             long amount = 1 + ThreadLocalRandom.current().nextInt(Math.max(1, plugin.getConfig().getInt("shards.max-drop", 2)));
             setShards(event.getPlayer().getUniqueId(), shardBalance(event.getPlayer().getUniqueId()) + amount);
-            event.getPlayer().sendMessage("§5+" + amount + " Shards"); event.getPlayer().spawnParticle(Particle.PORTAL, event.getBlock().getLocation().add(.5,.5,.5), 8, .25,.25,.25,.05);
+            event.getPlayer().sendMessage("§5+" + MunchySMP.compactNumber(amount) + " Shards"); event.getPlayer().spawnParticle(Particle.PORTAL, event.getBlock().getLocation().add(.5,.5,.5), 8, .25,.25,.25,.05);
         }
     }
 
