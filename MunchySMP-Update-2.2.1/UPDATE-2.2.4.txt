@@ -1,0 +1,6 @@
+MunchySMP 2.2.4
+
+- Added /discord to show the server's Discord invite as a clickable link in chat.
+- Added owner-only /discord set <invite-link> to configure or change the invite.
+- Invite is saved in the plugin config and survives restarts.
+- Includes all changes from 2.2.3, including rank kits and the approved worth catalogue.
