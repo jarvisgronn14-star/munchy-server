@@ -1,0 +1,7 @@
+MunchySMP 2.2.1
+
+Fixes /worth sorting globally from highest sell price to lowest before pagination.
+Updates the fallback worth to $2.00 and approved prices: Bamboo $20, Bamboo Block $190, Kelp $10, Dried Kelp $15, Dried Kelp Block $185.
+On startup, these six approved prices are applied to existing config.yml files; all other custom worth prices are preserved.
+
+Build with the existing GitHub Actions workflow. Install the resulting JAR, replacing the old MunchySMP JAR, then restart the server.
