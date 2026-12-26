@@ -44,7 +44,6 @@ public final class MunchySMP extends JavaPlugin {
         LeaderboardMenus leaderboards = new LeaderboardMenus(this);
         register("baltop", leaderboards);
         register("lead", leaderboards);
-        register("leaderboards", leaderboards);
         MenuCommand menu = new MenuCommand(this);
         register("menu", menu);
         getServer().getPluginManager().registerEvents(menu, this);
