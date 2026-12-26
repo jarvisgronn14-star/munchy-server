@@ -1,0 +1,21 @@
+MunchySMP Update 2.1.11
+
+Worth prices:
+- Bamboo: $20.00 each
+- Bamboo Block: $190.00 each
+- Kelp: $10.00 each
+- Dried Kelp: $15.00 each
+- Dried Kelp Block: $185.00 each
+- Existing fallback price remains $2.00 for items without a custom price.
+
+Worth GUI:
+- Items are sorted by sell price from highest to lowest across all pages.
+- Items with the same price are sorted alphabetically by material name.
+
+Shop purchase prices are unchanged.
+
+IMPORTANT: If updating an existing server, add/update these five keys under the existing
+worth: section in plugins/MunchySMP/config.yml. Existing configuration files are not
+automatically overwritten by the plugin. Keep your old JAR and back up the server first.
+
+This ZIP has been checked for archive integrity. It has not been compiled or tested on a live server.

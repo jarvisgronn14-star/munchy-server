@@ -1,0 +1,6 @@
+MunchySMP 2.1.10
+
+Change: The default /worth fallback price is now $2.00 per item.
+Explicit item prices remain unchanged. Shop buy prices remain separate.
+
+For an existing server, update worth.default-price to 2.00 in plugins/MunchySMP/config.yml, or the existing saved config will keep its old value.

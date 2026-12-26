@@ -1,0 +1,9 @@
+MunchySMP 2.1.7 update
+
+Added owner testing commands:
+- /sfmode (alias of /staffmode) now enables staff flight/tools and hides the owner/staff member from other players.
+- Vanish is maintained for players joining while staff mode is active.
+- /eco give <amount> adds money to the command user's own balance (munchysmp.owner permission required).
+- /shards give <amount> adds shards to the command user's own balance (munchysmp.owner permission required).
+
+The commands do not allow an admin or another player to grant themselves currency unless they have the owner permission.

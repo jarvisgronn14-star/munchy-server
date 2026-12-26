@@ -1,0 +1,7 @@
+MunchySMP 2.1.9
+
+Sell GUI improvement:
+- Shift-click an item in your player inventory to move its full stack into the /sell deposit GUI.
+- Matching stacks are topped up first; remaining items use empty deposit slots.
+- If the deposit GUI is full, any items that do not fit remain in your inventory.
+- The existing review/confirm sale process remains unchanged.
