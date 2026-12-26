@@ -19,6 +19,17 @@ public final class MunchySMP extends JavaPlugin {
         register("bal", new BalanceCommand(this));
         register("pay", new PayCommand(this));
         register("munchysmp", new AdminCommand(this));
+        AuctionHouseCommand auction = new AuctionHouseCommand(this);
+        register("ah", auction);
+        BountyCommand bounty = new BountyCommand(this);
+        register("bounty", bounty);
+        getServer().getPluginManager().registerEvents(bounty, this);
+        HomeCommand homes = new HomeCommand(this);
+        register("sethome", homes);
+        register("home", homes);
+        register("delhome", homes);
+        register("rtp", new RandomTeleportCommand(this));
+        register("crate", new CrateCommand(this));
 
         getLogger().info("MunchySMP Core enabled.");
     }

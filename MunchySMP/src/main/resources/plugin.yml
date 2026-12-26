@@ -19,6 +19,28 @@ commands:
   pay:
     description: Pay another online player.
     usage: /pay <player> <amount>
+  ah:
+    description: Player auction house.
+    usage: /ah [list|sell|buy|cancel]
+    aliases: [auction, auctionhouse]
+  bounty:
+    description: Place and view player bounties.
+    usage: /bounty <set|list>
+  sethome:
+    description: Set a named home.
+    usage: /sethome [name]
+  home:
+    description: Teleport to a saved home.
+    usage: /home [name]
+  delhome:
+    description: Delete a saved home.
+    usage: /delhome [name]
+  rtp:
+    description: Teleport to a random safe location.
+    usage: /rtp
+  crate:
+    description: Open crates and check crate keys.
+    usage: /crate <keys|open|give>
   munchysmp:
     description: MunchySMP administration commands.
     usage: /munchysmp <reload|setworth>
@@ -31,4 +53,19 @@ permissions:
     default: true
   munchysmp.worth:
     description: Use the worth command.
+    default: true
+  munchysmp.auction:
+    description: Use the auction house.
+    default: true
+  munchysmp.bounty:
+    description: Place and view bounties.
+    default: true
+  munchysmp.homes:
+    description: Use home commands.
+    default: true
+  munchysmp.rtp:
+    description: Use random teleport.
+    default: true
+  munchysmp.crate:
+    description: Use crate commands.
     default: true

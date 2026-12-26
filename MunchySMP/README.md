@@ -1,78 +1,68 @@
 # MunchySMP Core
 
-A GitHub-ready starter Paper plugin for **MunchySMP**, configured as a Java + Bedrock semi-anarchy survival server.
+A GitHub-ready Paper plugin foundation for **MunchySMP**, a Java + Bedrock semi-anarchy survival server.
 
-This first build provides a configurable farming/item worth economy:
-- `/worth <item>` — check the price of one item.
-- `/worth hand` — check the stack in your main hand.
-- `/worth inventory` — total value of priced items in your inventory.
-- `/sell hand` and `/sell all` — sell priced items.
-- `/bal` — check your balance.
-- `/pay <player> <amount>` — transfer money to an online player.
-- `/munchysmp reload` — reload configuration.
-- `/munchysmp setworth <item> <price>` — change a price without editing the file.
+## Included commands
+
+| Command | Purpose |
+|---|---|
+| `/worth <item>` | Check an item's configured sell value |
+| `/worth hand` | Value the held stack |
+| `/worth inventory` | Total value of priced items in storage inventory |
+| `/sell hand` / `/sell all` | Sell priced items |
+| `/bal` | Check your balance |
+| `/pay <player> <amount>` | Pay an online player |
+| `/ah` | Browse active auction listings |
+| `/ah sell <price>` | List the held stack |
+| `/ah buy <id>` | Buy a listing |
+| `/ah cancel <id>` | Cancel your own listing |
+| `/bounty set <player> <amount>` | Place/increase an online player's bounty |
+| `/bounty list` | View the top active bounties |
+| `/sethome [name]` | Save a home |
+| `/home [name]` | Teleport to a saved home |
+| `/delhome [name]` | Delete a home |
+| `/rtp` | Find a random safe spot in the current world |
+| `/crate keys` | Count Munchy crate keys |
+| `/crate open` | Open a key for a random reward |
+| `/munchysmp reload` | Reload config |
+| `/munchysmp setworth <item> <price>` | Change an item worth price |
 
 ## Requirements
 
-- Paper server compatible with Minecraft 1.21.11.
+- Paper server for Minecraft 1.21.11.
 - Java 21.
 - Maven 3.9+ to build from source.
-- For Bedrock players: install and configure **Geyser** and **Floodgate** alongside Paper. This plugin is server-side and does not itself provide Bedrock networking.
+- For Bedrock players, install and configure Geyser and Floodgate separately.
 
 ## Build
-
-From the project folder:
 
 ```bash
 mvn clean package
 ```
 
-The plugin JAR will be created at:
+The plugin JAR is written to `target/munchysmp-core-1.0.0.jar`. Put it in the server's `plugins` directory and restart.
 
-```text
-target/munchysmp-core-1.0.0.jar
-```
+GitHub Actions is configured to build the project on pushes and pull requests.
 
-Copy that JAR into your server's `plugins` folder, then restart the server.
+## Farming META
 
-## Farming META prices
+Prices are per item and configured in `src/main/resources/config.yml` (copied to `plugins/MunchySMP/config.yml` on first run). Bamboo, kelp, dried kelp, sugar cane, cactus and other crops are included as starter prices. Tune prices after measuring real farm output and server money supply.
 
-Starter prices are in `src/main/resources/config.yml`. Prices are paid per item and are shared by `/worth` and `/sell`.
+## Data files
 
-Initial farming prices:
+The plugin creates:
+- `balances.yml` — player balances.
+- `auction.yml` — active auction listings.
+- `bounties.yml` — active bounties.
+- `homes.yml` — saved player homes.
+- `config.yml` — settings and item prices.
 
-| Item | Starter worth |
-|---|---:|
-| Bamboo | $0.25 |
-| Kelp | $0.35 |
-| Dried Kelp | $1.20 |
-| Sugar Cane | $0.50 |
-| Cactus | $0.40 |
-| Pumpkin | $1.50 |
-| Melon Slice | $0.15 |
-| Nether Wart | $0.80 |
+Back up the whole `plugins/MunchySMP/` folder before updating.
 
-These are example balance values, not claims about a final competitive meta. Test them with your server's farm rates and player population before opening the economy.
+## Important scope notes
 
-## Change prices in-game
+This is a growing original server plugin, not a full clone of DonutSMP. This build adds basic auction listings, bounties, homes, random teleport and a simple command-driven crate reward system. It does **not** yet include claims, teams, full GUI menus, custom spawners, stacked mobs, custom enchants, kits/ranks, quests, anti-cheat, cross-server databases, or a production-ready moderation suite.
 
-```text
-/munchysmp setworth bamboo 0.25
-/munchysmp setworth kelp 0.35
-/munchysmp setworth dried_kelp 1.20
-```
+The crate implementation is a deliberately simple starter. Staff can issue custom keys with `/crate give <online-player>`. Test all features on a private server before public launch.
 
-Or edit `plugins/MunchySMP/config.yml` and run `/munchysmp reload`.
-
-## Data and limitations
-
-- Balances are stored by UUID in `plugins/MunchySMP/balances.yml`.
-- Item prices are stored in `plugins/MunchySMP/config.yml`.
-- This is an initial playable plugin foundation, not a complete recreation of DonutSMP.
-- The economy is intentionally standalone; Vault integration, auction house, claims, crates, spawners, quests, combat systems, menus and database-backed cross-server data are not included in this first build.
-- Back up `plugins/MunchySMP/` before updating or changing server versions.
-- Test on a private server before deploying to a public server.
-
-## GitHub
-
-Create a new GitHub repository named `MunchySMP`, upload the contents of this folder, and commit `pom.xml`, `src/`, `.gitignore`, and this README.
+The source has not been compiled or tested against a live server in this environment. Build with Maven and test on a staging server before deploying.
