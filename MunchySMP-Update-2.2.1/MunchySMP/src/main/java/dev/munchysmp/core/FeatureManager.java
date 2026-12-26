@@ -47,8 +47,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private final Map<UUID, String> ranks = new HashMap<>();
     private final Map<UUID, org.bukkit.permissions.PermissionAttachment> attachments = new HashMap<>();
     private final Map<UUID, List<String>> suspicious = new HashMap<>();
-    private final File rankFile, susFile, punishmentFile;
-    private final YamlConfiguration rankData, susData, punishments;
+    private final File rankFile, susFile, punishmentFile, clientLogFile, connectionLogFile;
+    private final YamlConfiguration rankData, susData, punishments, clientLog, connectionLog;
     private final Map<Integer, ShopEntry> shopSlots = new HashMap<>();
     private final Map<UUID, Integer> shopQuantities = new HashMap<>();
     private final Map<UUID, String> shopCategories = new HashMap<>();
@@ -67,6 +67,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
         rankFile = new File(plugin.getDataFolder(), "ranks.yml");
         susFile = new File(plugin.getDataFolder(), "sus.yml");
         punishmentFile = new File(plugin.getDataFolder(), "punishments.yml");
+        clientLogFile = new File(plugin.getDataFolder(), "client-log.yml");
+        connectionLogFile = new File(plugin.getDataFolder(), "connection-log.yml");
         hourlyFile = new File(plugin.getDataFolder(), "hourly-keys.yml");
         hourlyData = load(hourlyFile);
         afkShardFile = new File(plugin.getDataFolder(), "afk-shards.yml");
@@ -74,6 +76,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         shardFile = new File(plugin.getDataFolder(), "shards.yml");
         shardData = load(shardFile);
         rankData = load(rankFile); susData = load(susFile); punishments = load(punishmentFile);
+        clientLog = load(clientLogFile); connectionLog = load(connectionLogFile);
         for (String key : rankData.getKeys(false)) {
             try { ranks.put(UUID.fromString(key), rankData.getString(key, "default")); } catch (IllegalArgumentException ignored) {}
         }
@@ -173,16 +176,17 @@ public final class FeatureManager implements CommandExecutor, Listener {
             plugin.saveConfig();
         }
         String ip = plugin.getConfig().getString("tab.java-ip", "munchysmp.falixsrv.me");
-        p.setPlayerListName(rankPrefix(p) + p.getName() + " §8[§a" + Math.max(0, p.getPing()) + "ms§8]");
+        p.setPlayerListName(rankPrefix(p) + p.getName());
         p.setPlayerListHeaderFooter(
                 MunchySMP.color("&5&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
-                MunchySMP.color("&7Ping is shown next to each player")
+                ""
         );
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
         Player joining = e.getPlayer();
         applyRank(joining);
+        recordClientAndConnection(joining);
         for (UUID hiddenId : vanished) {
             Player hidden = Bukkit.getPlayer(hiddenId);
             if (hidden != null && hidden != joining) joining.hidePlayer(plugin, hidden);
@@ -191,6 +195,43 @@ public final class FeatureManager implements CommandExecutor, Listener {
         CrateManager.migrateLegacyKeys(plugin, joining);
         grantHourlyKey(joining); updateScoreboard(joining);
     }
+
+    private void recordClientAndConnection(Player player) {
+        String id = player.getUniqueId().toString();
+        String brand = readClientField(player, "getClientBrandName");
+        String mods = readClientField(player, "getClientModList");
+        if (brand == null || brand.isBlank()) brand = "Not reported";
+        if (mods == null || mods.isBlank()) mods = "Not provided by client/server API";
+        if (mods.length() > 3000) mods = mods.substring(0, 3000) + "...";
+        long now = System.currentTimeMillis();
+        clientLog.set(id + ".name", player.getName());
+        clientLog.set(id + ".brand", brand);
+        clientLog.set(id + ".mods", mods);
+        clientLog.set(id + ".last-seen", now);
+        save(clientLog, clientLogFile);
+
+        String ip = "Unavailable";
+        try {
+            if (player.getAddress() != null && player.getAddress().getAddress() != null)
+                ip = player.getAddress().getAddress().getHostAddress();
+        } catch (Exception ignored) { }
+        connectionLog.set(id + ".name", player.getName());
+        connectionLog.set(id + ".ip", ip);
+        connectionLog.set(id + ".last-seen", now);
+        save(connectionLog, connectionLogFile);
+        plugin.getLogger().info("Player login audit: " + player.getName()
+                + " | client=" + brand + " | mods=" + mods + " | ip=" + ip);
+    }
+
+    private String readClientField(Player player, String methodName) {
+        try {
+            Object value = player.getClass().getMethod(methodName).invoke(player);
+            return value == null ? "" : String.valueOf(value);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return "";
+        }
+    }
+
     private void grantHourlyKey(Player p) {
         long hour = System.currentTimeMillis() / 3_600_000L;
         String key = p.getUniqueId().toString();
@@ -215,7 +256,6 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§6Deaths: §6"+MunchySMP.compactNumber(deaths)).setScore(9);
         objective.getScore("§ePlaytime: §e"+playtime).setScore(8);
         objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(7);
-        objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(6);
         p.setScoreboard(board);
     }
 
@@ -356,6 +396,39 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "freeze" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(args.length!=1){sender.sendMessage("§e/freeze <player>");return true;}Player t=Bukkit.getPlayerExact(args[0]);if(t==null){sender.sendMessage("§cPlayer not online.");return true;}frozen.add(t.getUniqueId());t.sendMessage("§cYou have been frozen by staff. Do not disconnect.");sender.sendMessage("§aFroze "+t.getName());return true; }
             case "unfreeze" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t!=null){frozen.remove(t.getUniqueId());t.sendMessage("§aYou have been unfrozen.");}return true; }
             case "sus" -> { if(!allowed(sender,"munchysmp.admin"))return true;if(args.length==0){sender.sendMessage("§dSuspicious players:");if(suspicious.isEmpty())sender.sendMessage("§7No players flagged.");for(var entry:suspicious.entrySet()){OfflinePlayer target=Bukkit.getOfflinePlayer(entry.getKey());sender.sendMessage("§e- "+target.getName()+" §7("+entry.getValue().size()+" flags) §f/sus "+target.getName());}return true;}if(args[0].equalsIgnoreCase("clear")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);suspicious.remove(target.getUniqueId());susData.set(target.getUniqueId().toString(),null);save(susData,susFile);sender.sendMessage("§aCleared flags.");return true;}if(args[0].equalsIgnoreCase("tp")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);if(sender instanceof Player p&&target.isOnline())p.teleport(target.getPlayer());else sender.sendMessage("§cPlayer is not online or you are console.");return true;}if(args[0].equalsIgnoreCase("review")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);List<String> flags=suspicious.computeIfAbsent(target.getUniqueId(),k->new ArrayList<>());flags.add(System.currentTimeMillis()+": Reviewed by "+sender.getName());susData.set(target.getUniqueId().toString(),flags);save(susData,susFile);sender.sendMessage("§aMarked "+target.getName()+" as reviewed.");return true;}OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);sender.sendMessage("§dFlags for "+target.getName()+":");for(String flag:suspicious.getOrDefault(target.getUniqueId(),List.of()))sender.sendMessage("§7- "+flag);return true; }
+            case "clientinfo" -> {
+                if(!allowed(sender,"munchysmp.mod")) return true;
+                if(args.length!=1){sender.sendMessage("§e/clientinfo <player>");return true;}
+                OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String id=target.getUniqueId().toString();
+                sender.sendMessage("§dClient information for §f"+target.getName());
+                sender.sendMessage("§7Brand: §f"+clientLog.getString(id+".brand","No login record"));
+                sender.sendMessage("§7Reported mods: §f"+clientLog.getString(id+".mods","Not available"));
+                sender.sendMessage("§8Client-reported details can be hidden or spoofed.");
+                return true;
+            }
+            case "ipcheck" -> {
+                if(!allowed(sender,"munchysmp.mod")) return true;
+                if(args.length!=1){sender.sendMessage("§e/ipcheck <player>");return true;}
+                OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String id=target.getUniqueId().toString();
+                sender.sendMessage("§dLast recorded IP for §f"+target.getName()+"§d: §f"+connectionLog.getString(id+".ip","No IP record"));
+                return true;
+            }
+            case "ipban" -> {
+                if(!allowed(sender,"munchysmp.mod")) return true;
+                if(args.length<1){sender.sendMessage("§e/ipban <player> [reason]");return true;}
+                OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String id=target.getUniqueId().toString();
+                String ip=connectionLog.getString(id+".ip","");
+                if(ip.isBlank()||ip.equalsIgnoreCase("Unavailable")){sender.sendMessage("§cNo recorded IP for that player.");return true;}
+                String reason=args.length>1?String.join(" ",Arrays.copyOfRange(args,1,args.length)):"Banned by staff";
+                Bukkit.getBanList(BanList.Type.IP).addBan(ip,reason,null,sender.getName());
+                Player online=Bukkit.getPlayer(target.getUniqueId());
+                if(online!=null)online.kickPlayer("§cYour IP has been banned: "+reason);
+                List<String> history=punishments.getStringList("history."+id);
+                history.add("IPBAN "+ip+" by "+sender.getName()+": "+reason);
+                punishments.set("history."+id,history);save(punishments,punishmentFile);
+                sender.sendMessage("§aIP-banned "+target.getName()+" using last recorded IP "+ip+".");
+                return true;
+            }
             case "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history" -> { if(!allowed(sender,"munchysmp.mod"))return true;return punishment(sender,cmd,args); }
             case "staffchat" -> { if(!allowed(sender,"munchysmp.staff"))return true;if(args.length==0){sender.sendMessage("§e/staffchat <message>");return true;}String msg=String.join(" ",args);String line="§5[STAFF] §d"+sender.getName()+"§7: §f"+msg;for(Player p:Bukkit.getOnlinePlayers())if(p.hasPermission("munchysmp.staff")||p.isOp())p.sendMessage(line);return true; }
             case "invsee" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null){p.sendMessage("§cPlayer not online.");return true;}p.openInventory(t.getInventory());return true; }
