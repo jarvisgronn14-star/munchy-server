@@ -123,7 +123,7 @@ commands:
     usage: /eco <give|take> [player] <amount>
   kit:
     description: Claim a kit.
-    usage: /kit <member|vip|elite|god|prime|pig|pig+|media|media+> or /kit edit <rank>
+    usage: /kit <vip|elite|prime|pig|pig+|media|media+> or /kit edit <rank>
   leaderboard:
     description: View server leaderboards.
     aliases: [lb]
@@ -191,17 +191,11 @@ permissions:
     description: Use crates.
     default: true
 
-  munchysmp.kit.member:
-    description: Access to the Member kit.
-    default: true
   munchysmp.kit.vip:
     description: Access to VIP and lower kits.
     default: false
   munchysmp.kit.elite:
     description: Access to Elite and lower kits.
-    default: false
-  munchysmp.kit.god:
-    description: Access to God and lower kits.
     default: false
   munchysmp.kit.prime:
     description: Access to Prime and lower kits.
