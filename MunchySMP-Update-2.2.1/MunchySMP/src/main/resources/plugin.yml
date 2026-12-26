@@ -148,6 +148,9 @@ permissions:
   munchysmp.owner:
     description: Owner rank permissions.
     default: op
+  munchysmp.dev:
+    description: Developer rank with unlimited kit access.
+    default: false
   munchysmp.admin:
     description: Admin rank permissions.
     default: op
