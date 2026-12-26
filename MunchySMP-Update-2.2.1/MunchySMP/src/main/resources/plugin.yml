@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.2.6
+version: 2.2.7
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -41,6 +41,7 @@ commands:
   orders:
     description: Open and manage player buy orders.
     usage: /orders [create <item> <amount> <price-each>|cancel <id>]
+    aliases: [order]
   rtp:
     description: Teleport to a random safe location.
     usage: /rtp
@@ -127,6 +128,16 @@ commands:
     description: View server leaderboards.
     aliases: [lb]
     usage: /leaderboard <money|shards|kills|playtime>
+  baltop:
+    description: View the richest players in a GUI.
+    usage: /baltop
+  lead:
+    description: Open the server leaderboards GUI.
+    aliases: [leaderboards]
+    usage: /lead boards
+  tabip:
+    description: Set the Java server IP shown in the player list.
+    usage: /tabip <java-server-ip>
   playershop:
     description: Create and manage player market listings.
     usage: /playershop [gui|list|create <price>|buy <id>|remove <id>]
