@@ -6,3 +6,9 @@ Media rank kits
 - Players with the Media rank can claim /kit media; Media+ players can claim both /kit media and /kit media+.
 - Kit contents are saved persistently in plugins/MunchySMP/kits.yml.
 - Both kits use the existing 24-hour default cooldown, independently of other kits.
+
+Rank hierarchy
+- Standardised the rank list in the requested order: Owner, Dev, SrAdmin, Admin, SrMod, Mod, SrHelper, Helper, Pig+, Media+, Pig, Media, Prime, Elite, VIP.
+- Staff ranks are display/staff roles and do not receive player kits.
+- Player rank prefixes display beside names and in TAB; TAB ordering places Owner first and follows the hierarchy.
+- Removed Member and God from the available rank and kit tiers.
