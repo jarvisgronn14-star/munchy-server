@@ -1,3 +1,0 @@
-# Set this to true only after reading and agreeing to the Minecraft EULA:
-# https://www.minecraft.net/eula
-eula=false
