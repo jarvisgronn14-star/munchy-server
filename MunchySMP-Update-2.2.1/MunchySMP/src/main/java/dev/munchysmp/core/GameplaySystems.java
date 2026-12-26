@@ -193,15 +193,15 @@ public final class GameplaySystems implements CommandExecutor, Listener {
 
     private long parseLong(String s) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return -1; } }
 
-    private static final List<String> RANK_KITS = List.of("vip", "elite", "prime", "pig", "pig+", "media", "media+");
+    private static final List<String> RANK_KITS = List.of("member", "vip", "elite", "prime", "pig", "pig+", "media", "media+");
 
     private void openKitMenu(Player player) {
         Inventory menu = Bukkit.createInventory(null, 27, KIT_MENU_TITLE);
-        Material[] icons = {Material.GOLD_INGOT, Material.ORANGE_DYE, Material.LAPIS_LAZULI,
+        Material[] icons = {Material.GRAY_DYE, Material.GOLD_INGOT, Material.ORANGE_DYE, Material.LAPIS_LAZULI,
                 Material.PURPLE_DYE, Material.WHITE_DYE, Material.EMERALD, Material.RED_DYE};
-        String[] names = {"VIP", "Elite", "Prime", "Media", "Media+", "Pig", "Pig+"};
-        String[] ranks = {"vip", "elite", "prime", "media", "media+", "pig", "pig+"};
-        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        String[] names = {"Member", "VIP", "Elite", "Prime", "Pig", "Pig+", "Media", "Media+"};
+        String[] ranks = {"member", "vip", "elite", "prime", "pig", "pig+", "media", "media+"};
+        int[] slots = {9, 10, 11, 12, 13, 14, 15, 16};
         boolean unlimited = player.hasPermission("munchysmp.owner") || player.hasPermission("munchysmp.dev") || player.isOp();
         for (int i = 0; i < ranks.length; i++) {
             String rank = ranks[i];
@@ -235,8 +235,8 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         if (!(event.getWhoClicked() instanceof Player player) || !KIT_MENU_TITLE.equals(event.getView().getTitle())) return;
         event.setCancelled(true);
         int slot = event.getRawSlot();
-        String[] ranks = {"vip", "elite", "prime", "media", "media+", "pig", "pig+"};
-        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        String[] ranks = {"member", "vip", "elite", "prime", "pig", "pig+", "media", "media+"};
+        int[] slots = {9, 10, 11, 12, 13, 14, 15, 16};
         for (int i = 0; i < slots.length; i++) {
             if (slot == slots[i]) {
                 player.closeInventory();
@@ -251,7 +251,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         if (args.length == 2 && args[0].equalsIgnoreCase("edit")) {
             if (!sender.hasPermission("munchysmp.owner") && !sender.isOp()) { msg(sender, "&cOnly the owner can edit kits."); return true; }
             String editKit = args[1].toLowerCase(Locale.ROOT);
-            if (!RANK_KITS.contains(editKit)) { msg(sender, "&e/kit edit <vip|elite|prime|pig|pig+|media|media+>"); return true; }
+            if (!RANK_KITS.contains(editKit)) { msg(sender, "&e/kit edit <member|vip|elite|prime|pig|pig+|media|media+>"); return true; }
             Inventory editor = Bukkit.createInventory(null, 54, KIT_EDITOR_PREFIX + editKit);
             List<?> saved = kits.getList("kits." + editKit + ".items");
             if (saved != null) for (int i = 0; i < Math.min(saved.size(), 54); i++)
@@ -267,9 +267,9 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         }
         if (args.length == 0) { openKitMenu(p); return true; }
         String kit = args[0].toLowerCase(Locale.ROOT);
-        if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: vip, elite, prime, pig, pig+, media, media+. Use /kit to open the kit menu."); return true; }
+        if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: member, vip, elite, prime, pig, pig+, media, media+. Use /kit to open the kit menu."); return true; }
         boolean unlimitedKitAccess = p.hasPermission("munchysmp.owner") || p.hasPermission("munchysmp.dev");
-        if (!p.hasPermission("munchysmp.kit." + kit) && !unlimitedKitAccess && !p.isOp()) {
+        if (!kit.equals("member") && !p.hasPermission("munchysmp.kit." + kit) && !unlimitedKitAccess && !p.isOp()) {
             msg(p, "&cYou need the " + kit.toUpperCase(Locale.ROOT) + " rank to claim this kit."); return true;
         }
         long now = System.currentTimeMillis(); long ready = kitCooldowns.getOrDefault(p.getUniqueId(), Map.of()).getOrDefault(kit, 0L);
