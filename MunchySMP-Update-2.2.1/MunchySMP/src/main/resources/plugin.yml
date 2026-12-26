@@ -44,7 +44,7 @@ commands:
     aliases: [order]
   rtp:
     description: Teleport to a random safe location.
-    usage: /rtp
+    usage: /rtp <overworld|nether|end>
   crates:
     description: Preview crates, choose one reward, and claim it with an account key.
     usage: /crates
@@ -55,6 +55,9 @@ commands:
   stats:
     description: View your MunchySMP statistics.
     usage: /stats
+  settings:
+    description: Open server settings.
+    usage: /settings
   chunkypregen:
     description: Manage Chunky world pre-generation (Owner and Dev only).
     usage: /chunkypregen <start|progress|pause|continue|cancel>
