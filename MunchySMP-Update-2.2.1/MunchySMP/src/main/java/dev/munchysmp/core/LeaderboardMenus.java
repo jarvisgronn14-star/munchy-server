@@ -119,7 +119,11 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
         Inventory inv = Bukkit.createInventory(null, 54, title);
         List<OfflinePlayer> players = new ArrayList<>(Arrays.asList(Bukkit.getOfflinePlayers()));
         players.removeIf(p -> !p.isOnline() && !p.hasPlayedBefore());
-        players.sort((a, b) -> Double.compare(value(b, type), value(a, type)));
+        YamlConfiguration statsSnapshot = loadStats();
+        YamlConfiguration shardSnapshot = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "shards.yml"));
+        Map<UUID, Double> values = new HashMap<>();
+        for (OfflinePlayer p : players) values.put(p.getUniqueId(), value(p, type, statsSnapshot, shardSnapshot));
+        players.sort((left, right) -> Double.compare(values.getOrDefault(right.getUniqueId(), 0d), values.getOrDefault(left.getUniqueId(), 0d)));
         int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
         int shown = Math.min(slots.length, players.size());
         for (int i = 0; i < shown; i++) {
@@ -129,7 +133,7 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
             if (target.getName() != null) meta.setOwningPlayer(target);
             String display = target.getName() == null ? target.getUniqueId().toString().substring(0, 8) : target.getName();
             meta.setDisplayName("§e#" + (i + 1) + " §f" + display);
-            meta.setLore(List.of("§7" + label(type) + ": §a" + formatted(target, type)));
+            meta.setLore(List.of("§7" + label(type) + ": §a" + formatted(type, values.getOrDefault(target.getUniqueId(), 0d))));
             head.setItemMeta(meta);
             inv.setItem(slots[i], head);
         }
@@ -150,20 +154,19 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
         };
     }
 
-    private double value(OfflinePlayer player, String type) {
+    private double value(OfflinePlayer player, String type, YamlConfiguration stats, YamlConfiguration shards) {
         return switch (type) {
             case "money" -> plugin.economy().balance(player);
-            case "blocks-broken" -> loadStats().getLong(player.getUniqueId() + ".blocks-broken", 0L);
-            case "blocks-placed" -> loadStats().getLong(player.getUniqueId() + ".blocks-placed", 0L);
-            case "shards" -> YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "shards.yml")).getLong(player.getUniqueId().toString(), 0L);
+            case "blocks-broken" -> stats.getLong(player.getUniqueId() + ".blocks-broken", 0L);
+            case "blocks-placed" -> stats.getLong(player.getUniqueId() + ".blocks-placed", 0L);
+            case "shards" -> shards.getLong(player.getUniqueId().toString(), 0L);
             case "kills" -> player.getStatistic(Statistic.PLAYER_KILLS);
             case "deaths" -> player.getStatistic(Statistic.DEATHS);
             default -> player.getStatistic(Statistic.PLAY_ONE_MINUTE);
         };
     }
 
-    private String formatted(OfflinePlayer player, String type) {
-        double amount = value(player, type);
+    private String formatted(String type, double amount) {
         if (type.equals("money")) return plugin.money(amount);
         if (type.equals("playtime")) {
             long minutes = (long) amount / 1200L;
