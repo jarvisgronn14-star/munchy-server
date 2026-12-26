@@ -41,6 +41,10 @@ public final class MunchySMP extends JavaPlugin {
         OrdersCommand orders = new OrdersCommand(this);
         register("orders", orders);
         getServer().getPluginManager().registerEvents(orders, this);
+        LeaderboardMenus leaderboards = new LeaderboardMenus(this);
+        register("baltop", leaderboards);
+        register("lead", leaderboards);
+        register("leaderboards", leaderboards);
         MenuCommand menu = new MenuCommand(this);
         register("menu", menu);
         getServer().getPluginManager().registerEvents(menu, this);
@@ -52,7 +56,7 @@ public final class MunchySMP extends JavaPlugin {
         GameplaySystems gameplay = new GameplaySystems(this);
         new AutomatedSpawnerManager(this);
         for (String command : new String[]{"shards", "eco", "kit", "leaderboard", "playershop", "spawner", "discord"}) register(command, gameplay);
-        for (String command : new String[]{"setrank", "delrank", "rank", "staffmode", "vanish", "freeze", "unfreeze", "sus", "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history", "staffchat", "invsee", "enderchest", "shop", "blocks", "sharddrill", "afk", "spawn"}) {
+        for (String command : new String[]{"setrank", "delrank", "rank", "staffmode", "vanish", "freeze", "unfreeze", "sus", "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history", "staffchat", "invsee", "enderchest", "shop", "blocks", "sharddrill", "afk", "spawn", "tabip"}) {
             register(command, features);
         }
 
@@ -217,8 +221,24 @@ public final class MunchySMP extends JavaPlugin {
         return Math.max(0.0, getConfig().getDouble("worth.default-price", 0.05));
     }
 
+    public static String compactNumber(long amount) {
+        return compactNumber((double) amount);
+    }
+
+    public static String compactNumber(double amount) {
+        double abs = Math.abs(amount);
+        String suffix = "";
+        double scaled = amount;
+        if (abs >= 1_000_000_000_000d) { scaled = amount / 1_000_000_000_000d; suffix = "T"; }
+        else if (abs >= 1_000_000_000d) { scaled = amount / 1_000_000_000d; suffix = "B"; }
+        else if (abs >= 1_000_000d) { scaled = amount / 1_000_000d; suffix = "M"; }
+        else if (abs >= 1_000d) { scaled = amount / 1_000d; suffix = "k"; }
+        if (suffix.isEmpty()) return String.format(java.util.Locale.US, "%,.2f", amount);
+        return new java.text.DecimalFormat("0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(scaled) + suffix;
+    }
+
     public String money(double amount) {
         String symbol = getConfig().getString("settings.currency-symbol", "$");
-        return symbol + String.format(java.util.Locale.US, "%,.2f", amount);
+        return symbol + compactNumber(amount);
     }
 }
