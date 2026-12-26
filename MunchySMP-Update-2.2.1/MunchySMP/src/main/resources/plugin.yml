@@ -55,6 +55,10 @@ commands:
   stats:
     description: View your MunchySMP statistics.
     usage: /stats
+  chunkypregen:
+    description: Manage Chunky world pre-generation (Owner and Dev only).
+    usage: /chunkypregen <start|progress|pause|continue|cancel>
+    aliases: [cpregen, chunkpre]
   munchysmp:
     description: MunchySMP administration commands.
     usage: /munchysmp <reload|setworth>
