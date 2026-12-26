@@ -45,6 +45,7 @@ public final class SettingsCommand implements CommandExecutor, Listener {
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) { sender.sendMessage(plugin.message("&cPlayers only.")); return true; }
+        if (!player.hasPermission("munchysmp.admin") && !player.hasPermission("munchysmp.owner") && !player.hasPermission("munchysmp.dev")) { player.sendMessage(plugin.message("&cOnly staff can change server settings.")); return true; }
         open(player);
         return true;
     }
@@ -53,6 +54,7 @@ public final class SettingsCommand implements CommandExecutor, Listener {
         if (!TITLE.equals(event.getView().getTitle())) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() != event.getView().getTopInventory()) return;
+        if (!player.hasPermission("munchysmp.admin") && !player.hasPermission("munchysmp.owner") && !player.hasPermission("munchysmp.dev")) { player.closeInventory(); return; }
         if (event.getRawSlot() == 11) {
             boolean enabled = !plugin.getConfig().getBoolean("settings.chat-enabled", true);
             plugin.getConfig().set("settings.chat-enabled", enabled);
