@@ -1,0 +1,11 @@
+MunchySMP Update 2.2.2
+
+WORTH CATALOGUE
+- Added a rarity-based worth catalogue for common resources, farming items, ores, mob drops, Nether and End materials, building blocks, food, redstone, utility items and rare loot.
+- Added the requested custom prices: Bamboo $20, Bamboo Block $190, Kelp $10, Dried Kelp $15, Dried Kelp Block $185, and Iron Ingot $20.
+- Items without a specific catalogue price use the $2 per-item fallback.
+- Prices are applied to existing installations at startup and saved into the plugin config.
+- /worth remains sorted from highest sell price to lowest.
+- Shop buy prices remain separate from /worth sell prices.
+
+This is a proposed economy balance and should be checked in-game after installation.
