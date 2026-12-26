@@ -36,6 +36,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
     private final NamespacedKey spawnerType, spawnerCount, marketListingId;
     private static final String MARKET_TITLE = "§5§lMunchySMP Player Market";
     private static final String KIT_EDITOR_PREFIX = "§5§lKit Editor: ";
+    private static final String KIT_MENU_TITLE = "§5§lMunchySMP Kits";
     private final Map<UUID, Map<String, Long>> kitCooldowns = new HashMap<>();
     private final File cooldownFile;
     private final YamlConfiguration cooldowns;
@@ -194,6 +195,57 @@ public final class GameplaySystems implements CommandExecutor, Listener {
 
     private static final List<String> RANK_KITS = List.of("vip", "elite", "prime", "pig", "pig+", "media", "media+");
 
+    private void openKitMenu(Player player) {
+        Inventory menu = Bukkit.createInventory(null, 27, KIT_MENU_TITLE);
+        Material[] icons = {Material.GOLD_INGOT, Material.ORANGE_DYE, Material.LAPIS_LAZULI,
+                Material.PURPLE_DYE, Material.WHITE_DYE, Material.EMERALD, Material.RED_DYE};
+        String[] names = {"VIP", "Elite", "Prime", "Media", "Media+", "Pig", "Pig+"};
+        String[] ranks = {"vip", "elite", "prime", "media", "media+", "pig", "pig+"};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        boolean unlimited = player.hasPermission("munchysmp.owner") || player.hasPermission("munchysmp.dev") || player.isOp();
+        for (int i = 0; i < ranks.length; i++) {
+            String rank = ranks[i];
+            ItemStack icon = new ItemStack(icons[i]);
+            ItemMeta meta = icon.getItemMeta();
+            meta.setDisplayName(MunchySMP.color("&f&l" + names[i] + " Kit"));
+            List<String> lore = new ArrayList<>();
+            lore.add(MunchySMP.color("&7Click to claim this kit."));
+            if (unlimited) lore.add(MunchySMP.color("&aNo cooldown for Owner/Dev."));
+            else {
+                long ready = kitCooldowns.getOrDefault(player.getUniqueId(), Map.of()).getOrDefault(rank, 0L);
+                lore.add(ready > System.currentTimeMillis()
+                        ? MunchySMP.color("&cCooldown: " + ((ready - System.currentTimeMillis() + 59999) / 60000) + " minutes")
+                        : MunchySMP.color("&aReady to claim!"));
+                lore.add(MunchySMP.color("&7Cooldown: 24 hours"));
+            }
+            meta.setLore(lore);
+            icon.setItemMeta(meta);
+            menu.setItem(slots[i], icon);
+        }
+        ItemStack info = new ItemStack(Material.BOOK);
+        ItemMeta infoMeta = info.getItemMeta();
+        infoMeta.setDisplayName(MunchySMP.color("&d&lKit Information"));
+        infoMeta.setLore(Arrays.asList(MunchySMP.color("&7Choose a rank kit above."), MunchySMP.color("&7Each kit has a 24-hour cooldown.")));
+        info.setItemMeta(infoMeta);
+        menu.setItem(22, info);
+        player.openInventory(menu);
+    }
+
+    @EventHandler public void onKitMenuClick(org.bukkit.event.inventory.InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || !KIT_MENU_TITLE.equals(event.getView().getTitle())) return;
+        event.setCancelled(true);
+        int slot = event.getRawSlot();
+        String[] ranks = {"vip", "elite", "prime", "media", "media+", "pig", "pig+"};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        for (int i = 0; i < slots.length; i++) {
+            if (slot == slots[i]) {
+                player.closeInventory();
+                giveKit(player, new String[]{ranks[i]});
+                return;
+            }
+        }
+    }
+
     private boolean giveKit(CommandSender sender, String[] args) {
         if (!(sender instanceof Player p)) { msg(sender, "&cPlayers only."); return true; }
         if (args.length == 2 && args[0].equalsIgnoreCase("edit")) {
@@ -213,8 +265,9 @@ public final class GameplaySystems implements CommandExecutor, Listener {
             msg(p, "&aKit editor: fill the main area with items, slots 45-48 with helmet/chestplate/leggings/boots, and slot 49 with offhand. Close to save.");
             return true;
         }
-        String kit = args.length == 0 ? "member" : args[0].toLowerCase(Locale.ROOT);
-        if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: vip, elite, prime, pig, pig+, media, media+. Owner: /kit edit <rank>"); return true; }
+        if (args.length == 0) { openKitMenu(p); return true; }
+        String kit = args[0].toLowerCase(Locale.ROOT);
+        if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: vip, elite, prime, pig, pig+, media, media+. Use /kit to open the kit menu."); return true; }
         boolean unlimitedKitAccess = p.hasPermission("munchysmp.owner") || p.hasPermission("munchysmp.dev");
         if (!p.hasPermission("munchysmp.kit." + kit) && !unlimitedKitAccess && !p.isOp()) {
             msg(p, "&cYou need the " + kit.toUpperCase(Locale.ROOT) + " rank to claim this kit."); return true;
