@@ -77,11 +77,55 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         String cmd = command.getName().toLowerCase(Locale.ROOT);
         switch (cmd) {
             case "shards" -> {
-                if (args.length == 0) { if (!(sender instanceof Player p)) return true; msg(sender, "&dYour shards: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId()))); return true; }
-                if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player p)) { msg(sender, "&cOnly the server owner can use shard testing commands."); return true; }
-                if (args.length != 2 || !args[0].equalsIgnoreCase("give")) { msg(sender, "&e/shards give <amount> (adds shards to your own balance)"); return true; }
-                long amount = parseLong(args[1]); if (amount <= 0) { msg(sender, "&cEnter a positive shard amount."); return true; }
-                setShards(p.getUniqueId(), shardBalance(p.getUniqueId()) + amount); msg(p, "&aAdded " + MunchySMP.compactNumber(amount) + " shards to your balance. New balance: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId()))); return true;
+                if (args.length == 0) {
+                    if (!(sender instanceof Player p)) return true;
+                    msg(sender, "&dYour shards: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId())));
+                    return true;
+                }
+                boolean privileged = sender.hasPermission("munchysmp.owner") || sender.hasPermission("munchysmp.dev");
+                if (!privileged || !(sender instanceof Player p)) {
+                    msg(sender, "&cOnly Owner and Dev can manage shards.");
+                    return true;
+                }
+                String action = args[0].toLowerCase(Locale.ROOT);
+                if (action.equals("give")) {
+                    if (args.length != 2) { msg(p, "&e/shards give <amount>"); return true; }
+                    long amount = parseLong(args[1]);
+                    if (amount <= 0) { msg(p, "&cEnter a positive shard amount."); return true; }
+                    long balance = shardBalance(p.getUniqueId());
+                    if (Long.MAX_VALUE - balance < amount) { msg(p, "&cThat amount is too large."); return true; }
+                    setShards(p.getUniqueId(), balance + amount);
+                    msg(p, "&aAdded " + MunchySMP.compactNumber(amount) + " shards to your balance. New balance: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId())));
+                    return true;
+                }
+                if (action.equals("take")) {
+                    Player target;
+                    long amount;
+                    if (args.length == 2) {
+                        target = p;
+                        amount = parseLong(args[1]);
+                    } else if (args.length == 3) {
+                        target = Bukkit.getPlayerExact(args[1]);
+                        if (target == null) { msg(p, "&cThat player must be online to have shards removed."); return true; }
+                        amount = parseLong(args[2]);
+                    } else {
+                        msg(p, "&e/shards take <amount> OR /shards take <player> <amount>");
+                        return true;
+                    }
+                    if (amount <= 0) { msg(p, "&cEnter a positive shard amount."); return true; }
+                    long balance = shardBalance(target.getUniqueId());
+                    if (balance < amount) {
+                        msg(p, "&c" + target.getName() + " only has " + MunchySMP.compactNumber(balance) + " shards.");
+                        return true;
+                    }
+                    setShards(target.getUniqueId(), balance - amount);
+                    long remaining = shardBalance(target.getUniqueId());
+                    msg(p, "&aRemoved " + MunchySMP.compactNumber(amount) + " shards from " + target.getName() + ". Their new balance: &f" + MunchySMP.compactNumber(remaining));
+                    if (target != p) msg(target, "&c" + MunchySMP.compactNumber(amount) + " shards have been removed from your balance by staff.");
+                    return true;
+                }
+                msg(p, "&e/shards | /shards give <amount> | /shards take <amount> | /shards take <player> <amount>");
+                return true;
             }
             case "eco" -> {
                 if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player owner)) {
