@@ -1,0 +1,16 @@
+MunchySMP Update 2.2.3
+
+RANKS
+- Added Member, VIP, Elite, God, Prime, Pig and Pig+ player ranks.
+- Pig+ is the highest donor rank.
+- Higher donor ranks inherit access to all lower-rank kits.
+- Existing Owner, Admin, Moderator and Helper staff ranks remain available.
+- Rank prefixes display in the player list.
+
+KITS
+- Added Member, VIP, Elite, God, Prime, Pig and Pig+ kit commands.
+- Each kit has its own persistent cooldown (default 24 hours).
+- Owner can edit kit contents in-game with /kit edit <rank>.
+- Put the desired items in the editor inventory and close it to save.
+- Kit contents are stored in plugins/MunchySMP/kits.yml.
+- Kit rewards are intentionally left for the owner to configure before players can claim them.
