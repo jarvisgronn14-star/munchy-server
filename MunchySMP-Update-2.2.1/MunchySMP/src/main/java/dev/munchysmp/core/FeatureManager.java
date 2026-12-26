@@ -409,7 +409,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 return true;
             }
             case "ipcheck" -> {
-                if(!allowed(sender,"munchysmp.mod")) return true;
+                if(!sender.hasPermission("munchysmp.owner") && !sender.hasPermission("munchysmp.dev")) {
+                    sender.sendMessage(plugin.message("&cOnly the Owner and Dev can use /ipcheck."));
+                    return true;
+                }
                 if(args.length!=1){sender.sendMessage("§e/ipcheck <player>");return true;}
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String id=target.getUniqueId().toString();
                 sender.sendMessage("§dLast recorded IP for §f"+target.getName()+"§d: §f"+connectionLog.getString(id+".ip","No IP record"));
