@@ -57,6 +57,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private final Map<Integer, ShopEntry> shopSlots = new HashMap<>();
     private final Map<UUID, Integer> shopQuantities = new HashMap<>();
     private final Map<UUID, String> shopCategories = new HashMap<>();
+    private final Map<UUID, String> selectedBlockProducts = new HashMap<>();
+    private final Map<UUID, Map<String, Integer>> blockQuantities = new HashMap<>();
+    private static final String BLOCK_ITEM_PREFIX = "§5§lBlock: ";
     private final Set<UUID> awaitingShopQuantity = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> mutedUntil = new ConcurrentHashMap<>();
     private final File afkShardFile;
@@ -758,6 +761,46 @@ public final class FeatureManager implements CommandExecutor, Listener {
         String category=shopCategories.getOrDefault(p.getUniqueId(),"Blocks");
         Bukkit.getScheduler().runTask(plugin,()->openCategory(p,category));
     }
+    private int blockQuantity(Player p, String id) {
+        return blockQuantities.computeIfAbsent(p.getUniqueId(), key -> new HashMap<>()).getOrDefault(id, 1);
+    }
+
+    private void openBlockQuantity(Player p, ShopProduct product) {
+        selectedBlockProducts.put(p.getUniqueId(), product.id());
+        int quantity = blockQuantity(p, product.id());
+        Inventory inv = Bukkit.createInventory(null, 27, BLOCK_ITEM_PREFIX + product.display());
+        inv.setItem(4, productIcon(product));
+        inv.setItem(9, item(Material.REDSTONE, "&c-64", "&7Remove 64 from this item's quantity"));
+        inv.setItem(10, item(Material.REDSTONE_TORCH, "&c-10", "&7Remove 10"));
+        inv.setItem(11, item(Material.RED_DYE, "&c-1", "&7Remove 1"));
+        inv.setItem(13, item(Material.PAPER, "&eQuantity: &f" + quantity, "&7This quantity is saved for this block only."));
+        inv.setItem(15, item(Material.LIME_DYE, "&a+1", "&7Add 1"));
+        inv.setItem(16, item(Material.LIME_TORCH, "&a+10", "&7Add 10"));
+        inv.setItem(17, item(Material.EMERALD, "&a+64", "&7Add 64"));
+        inv.setItem(22, item(Material.GOLD_INGOT, "&aBuy " + quantity, "&7Total: &f" + plugin.money(product.price() * quantity)));
+        inv.setItem(26, item(Material.ARROW, "&cBack to Blocks"));
+        p.openInventory(inv);
+    }
+
+    private void handleBlockQuantityClick(Player p, int slot) {
+        String id = selectedBlockProducts.get(p.getUniqueId());
+        if (id == null) return;
+        ShopProduct product = products("Blocks").stream().filter(x -> x.id().equals(id)).findFirst().orElse(null);
+        if (product == null) return;
+        int quantity = blockQuantity(p, id);
+        if (slot == 9) quantity -= 64;
+        else if (slot == 10) quantity -= 10;
+        else if (slot == 11) quantity -= 1;
+        else if (slot == 15) quantity += 1;
+        else if (slot == 16) quantity += 10;
+        else if (slot == 17) quantity += 64;
+        else if (slot == 22) { purchase(p, product, quantity); openCategory(p, "Blocks"); return; }
+        else if (slot == 26) { openCategory(p, "Blocks"); return; }
+        quantity = Math.max(1, Math.min(2304, quantity));
+        blockQuantities.get(p.getUniqueId()).put(id, quantity);
+        openBlockQuantity(p, product);
+    }
+
     private void openStaffPermsHome(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, STAFF_PERMS_HOME);
         String[] staffRanks = {"sradmin", "admin", "srmod", "mod", "srhelper", "helper"};
@@ -809,6 +852,11 @@ public final class FeatureManager implements CommandExecutor, Listener {
             }
         }
         if(!(e.getWhoClicked() instanceof Player p))return;String title=e.getView().getTitle();
+        if (title.startsWith(BLOCK_ITEM_PREFIX)) {
+            e.setCancelled(true);
+            if (e.getClickedInventory() == e.getView().getTopInventory()) handleBlockQuantityClick(p, e.getRawSlot());
+            return;
+        }
         if(!title.equals(SHOP_TITLE)&&!title.startsWith(MunchySMP.color("&5Shop: &d")))return;
         e.setCancelled(true);if(e.getClickedInventory()==null||e.getClickedInventory()!=e.getView().getTopInventory())return;
         ItemStack clicked=e.getCurrentItem();if(clicked==null||!clicked.hasItemMeta())return;
@@ -822,6 +870,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if(display.equals("Custom amount")){awaitingShopQuantity.add(p.getUniqueId());p.closeInventory();p.sendMessage("§dShop §7» §fType the amount you want to buy (1-2304) in chat.");return;}
         String id=clicked.getItemMeta().getPersistentDataContainer().get(new NamespacedKey(plugin,"shop_product"),PersistentDataType.STRING);if(id==null)return;
         ShopProduct product=products(category).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(product==null)return;
+        if (category.equalsIgnoreCase("Blocks")) { openBlockQuantity(p, product); return; }
         purchase(p,product,shopQuantities.getOrDefault(p.getUniqueId(),1));
     }
     private void purchase(Player p,ShopProduct product,int quantity){
