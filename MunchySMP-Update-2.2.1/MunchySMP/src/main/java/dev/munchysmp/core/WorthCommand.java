@@ -40,7 +40,7 @@ public final class WorthCommand implements CommandExecutor, TabCompleter, Listen
         int start=page*45;
         for(int slot=0;slot<45 && start+slot<priced.size();slot++) {
             Material m=priced.get(start+slot); ItemStack i=new ItemStack(m); ItemMeta meta=i.getItemMeta();
-            meta.setLore(List.of("§7Sell price: §a"+plugin.money(plugin.worth(m))+" each","§8Click for price details")); i.setItemMeta(meta); inv.setItem(slot,i);
+            meta.setLore(List.of("§aSell price: "+plugin.money(plugin.worth(m))+" each","§8Click for price details")); i.setItemMeta(meta); inv.setItem(slot,i);
         }
         inv.setItem(45,button(Material.ARROW,"&dPrevious page","&7Page "+Math.max(1,page)+" of "+(max+1)));
         inv.setItem(49,button(Material.BOOK,"&5&lItem Worth","&7Sorted: highest price to lowest","&7Total priced materials: "+priced.size()));
