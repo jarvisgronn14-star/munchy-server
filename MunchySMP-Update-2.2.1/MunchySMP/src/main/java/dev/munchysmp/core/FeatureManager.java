@@ -361,6 +361,18 @@ public final class FeatureManager implements CommandExecutor, Listener {
         p.sendMessage(plugin.message("&dYou earned " + amount + " AFK shards! Total: " + MunchySMP.compactNumber(balance + amount)));
     }
 
+    @EventHandler public void onBundleCraft(org.bukkit.event.inventory.PrepareItemCraftEvent event) {
+        ItemStack result = event.getInventory().getResult();
+        if (result != null && result.getType() == Material.BUNDLE) event.getInventory().setResult(null);
+    }
+
+    @EventHandler public void onBundleCraftClick(org.bukkit.event.inventory.CraftItemEvent event) {
+        if (event.getRecipe() != null && event.getRecipe().getResult().getType() == Material.BUNDLE) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player player) player.sendMessage(plugin.message("&cBundles are disabled."));
+        }
+    }
+
     private void removeBundles(Player player) {
         for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
