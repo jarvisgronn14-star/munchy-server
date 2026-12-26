@@ -20,16 +20,34 @@ public final class OrdersCommand implements CommandExecutor, Listener {
     private final MunchySMP plugin; private final File file; private final YamlConfiguration data;
     private final Map<UUID, Material> awaitingDetails = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Integer> pickerPages = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID,String> searches = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID,Boolean> mineOnly = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID,Boolean> highFirst = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID,Integer> orderPages = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<UUID> awaitingSearch = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final String PICKER_TITLE="§5§lChoose Order Item";
     public OrdersCommand(MunchySMP plugin){this.plugin=plugin;file=new File(plugin.getDataFolder(),"orders.yml");data=YamlConfiguration.loadConfiguration(file);}
     private void save(){try{data.save(file);}catch(IOException e){plugin.getLogger().severe("Could not save orders.yml: "+e.getMessage());}}
     private void msg(Player p,String s){p.sendMessage(plugin.message(s));}
     private ItemStack named(Material m,String title,List<String> lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(title);meta.setLore(lore);i.setItemMeta(meta);return i;}
-    private void open(Player p){Inventory inv=Bukkit.createInventory(null,54,TITLE);ConfigurationSection sec=data.getConfigurationSection("orders");int slot=0;
-        if(sec!=null)for(String id:sec.getKeys(false)){if(slot>=45)break;String path="orders."+id;Material m=Material.matchMaterial(data.getString(path+".material","STONE"));if(m==null||!m.isItem())continue;int amount=data.getInt(path+".amount");double each=data.getDouble(path+".price-each");String owner=data.getString(path+".owner-name","Unknown");ItemStack display=named(m,"§fBuy order: "+WorthCommand.pretty(m),List.of("§7Buyer: §f"+owner,"§7Wanted: §f"+amount,"§7Pays each: §a"+plugin.money(each),"§7Total escrow: §a"+plugin.money(each*amount),"§8Order: "+id, (p.getUniqueId().toString().equals(data.getString(path+".owner")) ? "§cClick to cancel and refund" : "§eClick to fulfil")));display.setAmount(Math.min(64,Math.max(1,amount)));inv.setItem(slot++,display);}
-        if(slot==0)inv.setItem(22,named(Material.BOOK,"§cNo current orders",List.of("§7Create one with:","§f/orders create <item> <amount> <price-each>")));
-        inv.setItem(49,named(Material.EMERALD,"§dCreate a buy order",List.of("§7Click to choose an item", "§7Then enter amount and price in chat")));
-        p.openInventory(inv);}
+    private void open(Player p){
+        UUID u=p.getUniqueId();String q=searches.getOrDefault(u,"");boolean mine=mineOnly.getOrDefault(u,false);boolean desc=highFirst.getOrDefault(u,false);
+        List<String> ids=new ArrayList<>();ConfigurationSection sec=data.getConfigurationSection("orders");
+        if(sec!=null)for(String id:sec.getKeys(false)){String path="orders."+id;Material m=Material.matchMaterial(data.getString(path+".material","STONE"));if(m==null||!m.isItem())continue;
+            if(mine&&!u.toString().equals(data.getString(path+".owner")))continue;if(!q.isEmpty()&&!WorthCommand.pretty(m).toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT)))continue;ids.add(id);}
+        ids.sort((x,y)->{int c=Double.compare(data.getDouble("orders."+x+".price-each"),data.getDouble("orders."+y+".price-each"));return desc?-c:c;});
+        int max=Math.max(0,(ids.size()-1)/45);int pg=Math.max(0,Math.min(orderPages.getOrDefault(u,0),max));orderPages.put(u,pg);Inventory inv=Bukkit.createInventory(null,54,TITLE);int start=pg*45;
+        for(int n=start;n<Math.min(ids.size(),start+45);n++){String id=ids.get(n),path="orders."+id;Material m=Material.matchMaterial(data.getString(path+".material","STONE"));if(m==null)continue;
+            int amount=data.getInt(path+".amount");double each=data.getDouble(path+".price-each");String owner=data.getString(path+".owner-name","Unknown");boolean own=u.toString().equals(data.getString(path+".owner"));
+            ItemStack display=named(m,"§fBuy order: "+WorthCommand.pretty(m),List.of("§7Buyer: §f"+owner,"§7Wanted: §f"+amount,"§7Pays each: §a"+plugin.money(each),"§7Total escrow: §a"+plugin.money(each*amount),"§8Order: "+id,own?"§cClick to cancel and refund":"§eClick to fulfil"));display.setAmount(Math.min(64,Math.max(1,amount)));inv.setItem(n-start,display);}
+        if(ids.isEmpty())inv.setItem(22,named(Material.BOOK,"§cNo matching orders",List.of("§7Try another search or clear filters.")));
+        inv.setItem(45,named(Material.OAK_SIGN,"§eSearch orders",List.of("§7Current: "+(q.isEmpty()?"All items":q),"§eClick and type in chat")));
+        inv.setItem(46,named(Material.BARRIER,"§cClear search",List.of("§7Show all orders")));
+        inv.setItem(47,named(Material.PLAYER_HEAD,mine?"§aMy Orders: ON":"§fMy Orders: OFF",List.of("§7Toggle your own orders")));
+        inv.setItem(48,named(Material.HOPPER,desc?"§eSort: Highest to Lowest":"§eSort: Cheapest to Highest",List.of("§7Sort by price each")));
+        inv.setItem(49,named(Material.EMERALD,"§dCreate a buy order",List.of("§7Click to choose an item","§7Then enter amount and price in chat")));
+        inv.setItem(51,named(Material.ARROW,"§dPrevious page",List.of("§7Page "+(pg+1)+"/"+(max+1))));inv.setItem(53,named(Material.ARROW,"§dNext page",List.of("§7Page "+(pg+1)+"/"+(max+1))));p.openInventory(inv);
+    }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){if(!(sender instanceof Player p)){sender.sendMessage(plugin.message("&cPlayers only."));return true;}
         if(args.length==0||args[0].equalsIgnoreCase("gui")||args[0].equalsIgnoreCase("list")){open(p);return true;}
         if(args[0].equalsIgnoreCase("create")&&args.length==4){Material m=Material.matchMaterial(args[1]);int amount;double each;try{amount=Integer.parseInt(args[2]);each=Double.parseDouble(args[3]);}catch(Exception e){msg(p,"&cInvalid amount or price.");return true;}
@@ -38,22 +56,13 @@ public final class OrdersCommand implements CommandExecutor, Listener {
         if(args[0].equalsIgnoreCase("cancel")&&args.length==2){String path="orders."+args[1];if(!p.getUniqueId().toString().equals(data.getString(path+".owner"))){msg(p,"&cYou can only cancel your own order.");return true;}double refund=data.getDouble(path+".amount")*data.getDouble(path+".price-each");data.set(path,null);save();plugin.economy().deposit(p,refund);msg(p,"&aOrder cancelled. Refunded "+plugin.money(refund)+".");open(p);return true;}
         msg(p,"&e/orders &7| &f/orders create <item> <amount> <price-each> &7| &f/orders cancel <id>");return true;}
     @EventHandler public void click(InventoryClickEvent e){
-        if(!(e.getWhoClicked() instanceof Player p))return;
-        String title=e.getView().getTitle();
-        if(!TITLE.equals(title)&&!PICKER_TITLE.equals(title))return;
-        e.setCancelled(true); ItemStack item=e.getCurrentItem(); if(item==null||item.getType().isAir())return;
-        if(PICKER_TITLE.equals(title)){
-            int raw=e.getRawSlot();
-            if(raw==45){openPicker(p, pickerPages.getOrDefault(p.getUniqueId(),0)-1);return;}
-            if(raw==53){openPicker(p, pickerPages.getOrDefault(p.getUniqueId(),0)+1);return;}
-            if(raw==49){p.closeInventory();return;}
-            if(raw<0||raw>=45)return;
-            Material chosen=item.getType();
-            awaitingDetails.put(p.getUniqueId(),chosen);p.closeInventory();
-            p.sendMessage(plugin.message("&eFor "+WorthCommand.pretty(chosen)+", type amount and price each in chat (example: 64 25). Type cancel to stop."));return;
-        }
-        if(e.getRawSlot()==49){openPicker(p);return;}
-        if(item.hasItemMeta()&&item.getItemMeta().getLore()!=null)for(String line:item.getItemMeta().getLore())if(line.startsWith("§8Order: ")){String id=line.substring("§8Order: ".length());if(p.getUniqueId().toString().equals(data.getString("orders."+id+".owner"))){cancelOrder(p,id);}else{fulfil(p,id);}return;}
+        if(!(e.getWhoClicked() instanceof Player p))return;String title=e.getView().getTitle();if(!TITLE.equals(title)&&!PICKER_TITLE.equals(title))return;e.setCancelled(true);int raw=e.getRawSlot();ItemStack item=e.getCurrentItem();
+        if(PICKER_TITLE.equals(title)){if(item==null||item.getType().isAir())return;if(raw==45){openPicker(p,pickerPages.getOrDefault(p.getUniqueId(),0)-1);return;}if(raw==53){openPicker(p,pickerPages.getOrDefault(p.getUniqueId(),0)+1);return;}if(raw==49){p.closeInventory();return;}if(raw<0||raw>=45)return;Material chosen=item.getType();awaitingDetails.put(p.getUniqueId(),chosen);p.closeInventory();p.sendMessage(plugin.message("&eFor "+WorthCommand.pretty(chosen)+", type amount and price each in chat (example: 64 25). Type cancel to stop."));return;}
+        if(raw<0||raw>=54)return;UUID u=p.getUniqueId();
+        if(raw==45){awaitingSearch.add(u);p.closeInventory();p.sendMessage(plugin.message("&eType an item name to search orders, or clear to show all orders."));return;}
+        if(raw==46){searches.remove(u);orderPages.put(u,0);open(p);return;}if(raw==47){mineOnly.put(u,!mineOnly.getOrDefault(u,false));orderPages.put(u,0);open(p);return;}
+        if(raw==48){highFirst.put(u,!highFirst.getOrDefault(u,false));orderPages.put(u,0);open(p);return;}if(raw==49){openPicker(p);return;}if(raw==51){orderPages.put(u,orderPages.getOrDefault(u,0)-1);open(p);return;}if(raw==53){orderPages.put(u,orderPages.getOrDefault(u,0)+1);open(p);return;}
+        if(raw>=45||item==null||!item.hasItemMeta()||item.getItemMeta().getLore()==null)return;for(String line:item.getItemMeta().getLore())if(line.startsWith("§8Order: ")){String id=line.substring("§8Order: ".length());if(u.toString().equals(data.getString("orders."+id+".owner")))cancelOrder(p,id);else fulfil(p,id);return;}
     }
     private void openPicker(Player p){openPicker(p,0);}
     private void openPicker(Player p,int page){
@@ -68,6 +77,7 @@ public final class OrdersCommand implements CommandExecutor, Listener {
         inv.setItem(53,named(Material.ARROW,"§dNext page",List.of("§7Page "+(page+1)+" of "+(max+1))));p.openInventory(inv);
     }
     @EventHandler public void chat(AsyncPlayerChatEvent e){
+        UUID searchId=e.getPlayer().getUniqueId();if(awaitingSearch.remove(searchId)){e.setCancelled(true);String q=e.getMessage().trim();if(q.equalsIgnoreCase("clear"))searches.remove(searchId);else searches.put(searchId,q);orderPages.put(searchId,0);Player searching=e.getPlayer();Bukkit.getScheduler().runTask(plugin,()->{if(searching.isOnline())open(searching);});return;}
         UUID id=e.getPlayer().getUniqueId();Material material=awaitingDetails.get(id);if(material==null)return;e.setCancelled(true);String input=e.getMessage().trim();
         if(input.equalsIgnoreCase("cancel")){awaitingDetails.remove(id);pickerPages.remove(id);e.getPlayer().sendMessage(plugin.message("&cOrder creation cancelled."));return;}
         String[] parts=input.split("\\s+");if(parts.length!=2){e.getPlayer().sendMessage(plugin.message("&cEnter amount and price each, e.g. 64 25, or type cancel."));return;}
