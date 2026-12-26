@@ -103,7 +103,7 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
 
     private void openMenu(Player player) {
         Inventory inv = Bukkit.createInventory(null, 27, MENU);
-        inv.setItem(10, icon(Material.DIAMOND_PICKAXE, "§b§lBlocks Broken", "blocks-broken", "§7Most blocks mined"));
+        inv.setItem(10, icon(Material.GOLD_INGOT, "§a§lMost Money", "money", "§7Richest players"));\n        inv.setItem(11, icon(Material.DIAMOND_PICKAXE, "§b§lBlocks Broken", "blocks-broken", "§7Most blocks mined"));
         inv.setItem(12, icon(Material.BRICKS, "§6§lBlocks Placed", "blocks-placed", "§7Most blocks placed"));
         inv.setItem(14, icon(Material.AMETHYST_SHARD, "§5§lShards", "shards", "§7Players with the most shards"));
         inv.setItem(16, icon(Material.DIAMOND_SWORD, "§c§lKills", "kills", "§7Highest player kills"));
@@ -125,7 +125,7 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
         Map<UUID, Double> values = new HashMap<>();
         for (OfflinePlayer p : players) values.put(p.getUniqueId(), value(p, type, statsSnapshot, shardSnapshot));
         players.sort((left, right) -> Double.compare(values.getOrDefault(right.getUniqueId(), 0d), values.getOrDefault(left.getUniqueId(), 0d)));
-        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        int[] slots = java.util.stream.IntStream.range(0, 54).toArray();
         int shown = Math.min(slots.length, players.size());
         for (int i = 0; i < shown; i++) {
             OfflinePlayer target = players.get(i);
@@ -139,7 +139,7 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
             inv.setItem(slots[i], head);
         }
         if (shown == 0) inv.setItem(22, icon(Material.BARRIER, "§cNo player data yet", null, "§7Play to start the leaderboard."));
-        inv.setItem(49, icon(Material.ARROW, "§cBack", "back", "§7Return to leaderboards"));
+        if (!type.equals("money")) inv.setItem(49, icon(Material.ARROW, "§cBack", "back", "§7Return to leaderboards"));
         viewer.openInventory(inv);
     }
 
