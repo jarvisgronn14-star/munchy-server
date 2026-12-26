@@ -50,6 +50,7 @@ public final class MunchySMP extends JavaPlugin {
         CrateManager crates = new CrateManager(this);
         register("crates", crates);
         register("stats", new StatsCommand(this));
+        register("chunkypregen", new ChunkPreGenerationCommand(this));
         RewardShulkerManager rewardShulkers = new RewardShulkerManager(this);
         FeatureManager features = new FeatureManager(this, rewardShulkers);
         GameplaySystems gameplay = new GameplaySystems(this);
