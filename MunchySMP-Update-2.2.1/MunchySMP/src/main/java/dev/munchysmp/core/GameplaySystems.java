@@ -32,6 +32,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
     private final YamlConfiguration shards, shops, kits;
     private final NamespacedKey spawnerType, spawnerCount, marketListingId;
     private static final String MARKET_TITLE = "§5§lMunchySMP Player Market";
+    private static final String KIT_EDITOR_PREFIX = "§5§lKit Editor: ";
     private final Map<UUID, Map<String, Long>> kitCooldowns = new HashMap<>();
     private final File cooldownFile;
     private final YamlConfiguration cooldowns;
@@ -136,28 +137,52 @@ public final class GameplaySystems implements CommandExecutor, Listener {
 
     private long parseLong(String s) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return -1; } }
 
+    private static final List<String> RANK_KITS = List.of("member", "vip", "elite", "god", "prime", "pig", "pig+");
+
     private boolean giveKit(CommandSender sender, String[] args) {
         if (!(sender instanceof Player p)) { msg(sender, "&cPlayers only."); return true; }
-        String kit = args.length == 0 ? "starter" : args[0].toLowerCase(Locale.ROOT);
-        if (!Set.of("starter", "pvp", "farmer").contains(kit)) { msg(sender, "&eAvailable kits: starter, pvp, farmer. Use /kit <name>"); return true; }
+        if (args.length == 2 && args[0].equalsIgnoreCase("edit")) {
+            if (!sender.hasPermission("munchysmp.owner") && !sender.isOp()) { msg(sender, "&cOnly the owner can edit kits."); return true; }
+            String editKit = args[1].toLowerCase(Locale.ROOT);
+            if (!RANK_KITS.contains(editKit)) { msg(sender, "&e/kit edit <member|vip|elite|god|prime|pig|pig+>"); return true; }
+            Inventory editor = Bukkit.createInventory(null, 54, KIT_EDITOR_PREFIX + editKit);
+            List<?> saved = kits.getList("kits." + editKit + ".items");
+            if (saved != null) for (int i = 0; i < Math.min(saved.size(), editor.getSize()); i++)
+                if (saved.get(i) instanceof ItemStack stack) editor.setItem(i, stack.clone());
+            p.openInventory(editor);
+            msg(p, "&aEdit the kit contents, then close the inventory to save it.");
+            return true;
+        }
+        String kit = args.length == 0 ? "member" : args[0].toLowerCase(Locale.ROOT);
+        if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: member, vip, elite, god, prime, pig, pig+. Owner: /kit edit <rank>"); return true; }
+        if (!p.hasPermission("munchysmp.kit." + kit) && !p.hasPermission("munchysmp.owner") && !p.isOp()) {
+            msg(p, "&cYou need the " + kit.toUpperCase(Locale.ROOT) + " rank to claim this kit."); return true;
+        }
         long now = System.currentTimeMillis(); long ready = kitCooldowns.getOrDefault(p.getUniqueId(), Map.of()).getOrDefault(kit, 0L);
         if (ready > now) { msg(sender, "&cThat kit is on cooldown for " + ((ready - now + 59999) / 60000) + " minutes."); return true; }
-        if (kit.equals("pvp") && !p.hasPermission("munchysmp.kit.pvp") && !p.hasPermission("munchysmp.admin")) { msg(sender, "&cYou need the PvP kit rank."); return true; }
         List<?> configured = kits.getList("kits." + kit + ".items");
         List<ItemStack> items = new ArrayList<>();
-        if (configured != null) for (Object value : configured) if (value instanceof ItemStack stack) items.add(stack.clone());
-        if (items.isEmpty()) {
-            switch (kit) {
-                case "starter" -> { items.add(new ItemStack(Material.STONE_SWORD)); items.add(new ItemStack(Material.IRON_PICKAXE)); items.add(new ItemStack(Material.COOKED_BEEF, 16)); items.add(new ItemStack(Material.TORCH, 32)); }
-                case "pvp" -> { items.add(new ItemStack(Material.DIAMOND_SWORD)); items.add(new ItemStack(Material.IRON_CHESTPLATE)); items.add(new ItemStack(Material.GOLDEN_APPLE, 4)); items.add(new ItemStack(Material.COOKED_BEEF, 32)); }
-                case "farmer" -> { items.add(new ItemStack(Material.IRON_HOE)); items.add(new ItemStack(Material.BAMBOO, 32)); items.add(new ItemStack(Material.KELP, 32)); items.add(new ItemStack(Material.WHEAT_SEEDS, 32)); }
-            }
-        }
+        if (configured != null) for (Object value : configured) if (value instanceof ItemStack stack && !stack.getType().isAir()) items.add(stack.clone());
+        if (items.isEmpty()) { msg(p, "&cThe " + kit + " kit has not been configured yet. Ask the owner to set it up."); return true; }
         for (ItemStack stack : items) p.getInventory().addItem(stack).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-        long cooldown = kits.getLong("kits." + kit + ".cooldown-seconds", kit.equals("starter") ? 86400 : 43200);
+        long cooldown = kits.getLong("kits." + kit + ".cooldown-seconds", 86400);
         kitCooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).put(kit, now + cooldown * 1000);
         cooldowns.set(p.getUniqueId() + "." + kit, now + cooldown * 1000); save(cooldowns, cooldownFile);
         msg(p, "&aYou claimed the " + kit + " kit."); return true;
+    }
+
+    @EventHandler public void onKitEditorClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+        String title = event.getView().getTitle();
+        if (!title.startsWith(KIT_EDITOR_PREFIX)) return;
+        if (!(event.getPlayer() instanceof Player player) || (!player.hasPermission("munchysmp.owner") && !player.isOp())) return;
+        String kit = title.substring(KIT_EDITOR_PREFIX.length()).toLowerCase(Locale.ROOT);
+        if (!RANK_KITS.contains(kit)) return;
+        List<ItemStack> contents = new ArrayList<>();
+        for (ItemStack item : event.getInventory().getContents()) contents.add(item == null ? null : item.clone());
+        kits.set("kits." + kit + ".items", contents);
+        if (!kits.contains("kits." + kit + ".cooldown-seconds")) kits.set("kits." + kit + ".cooldown-seconds", 86400);
+        save(kits, kitsFile);
+        msg(player, "&aSaved the " + kit + " kit contents.");
     }
 
     private boolean leaderboard(CommandSender sender, String[] args) {
