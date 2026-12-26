@@ -103,7 +103,8 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
 
     private void openMenu(Player player) {
         Inventory inv = Bukkit.createInventory(null, 27, MENU);
-        inv.setItem(10, icon(Material.GOLD_INGOT, "§a§lMost Money", "money", "§7Richest players"));\n        inv.setItem(11, icon(Material.DIAMOND_PICKAXE, "§b§lBlocks Broken", "blocks-broken", "§7Most blocks mined"));
+        inv.setItem(10, icon(Material.GOLD_INGOT, "§a§lMost Money", "money", "§7Richest players"));
+        inv.setItem(11, icon(Material.DIAMOND_PICKAXE, "§b§lBlocks Broken", "blocks-broken", "§7Most blocks mined"));
         inv.setItem(12, icon(Material.BRICKS, "§6§lBlocks Placed", "blocks-placed", "§7Most blocks placed"));
         inv.setItem(14, icon(Material.AMETHYST_SHARD, "§5§lShards", "shards", "§7Players with the most shards"));
         inv.setItem(16, icon(Material.DIAMOND_SWORD, "§c§lKills", "kills", "§7Highest player kills"));
