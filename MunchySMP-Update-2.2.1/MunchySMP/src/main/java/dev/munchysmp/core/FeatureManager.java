@@ -102,6 +102,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         attachment.setPermission("munchysmp.member", true);
         switch (rank) {
             case "owner" -> { attachment.setPermission("munchysmp.owner", true); attachment.setPermission("munchysmp.admin", true); attachment.setPermission("munchysmp.rank", true); attachment.setPermission("munchysmp.staff", true); attachment.setPermission("munchysmp.mod", true); }
+            case "dev" -> attachment.setPermission("munchysmp.dev", true);
             case "sradmin", "admin" -> { attachment.setPermission("munchysmp.admin", true); attachment.setPermission("munchysmp.rank", true); attachment.setPermission("munchysmp.staff", true); attachment.setPermission("munchysmp.mod", true); }
             case "srmod", "mod" -> { attachment.setPermission("munchysmp.mod", true); attachment.setPermission("munchysmp.staff", true); }
             case "srhelper", "helper" -> { attachment.setPermission("munchysmp.helper", true); attachment.setPermission("munchysmp.staff", true); }
@@ -153,12 +154,12 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "srhelper" -> "&a&l[SRHELPER] ";
             case "helper" -> "&a[HELPER] ";
             case "pig+" -> "&c&l[PIG+] ";
-            case "media+" -> "&d&l[MEDIA+] ";
-            case "pig" -> "&5[PIG] ";
-            case "media" -> "&b[MEDIA] ";
-            case "prime" -> "&d[PRIME] ";
-            case "elite" -> "&b[ELITE] ";
-            case "vip" -> "&a[VIP] ";
+            case "media+" -> "&f&l[MEDIA+] ";
+            case "pig" -> "&a[PIG] ";
+            case "media" -> "&5[MEDIA] ";
+            case "prime" -> "&9[PRIME] ";
+            case "elite" -> "&6[ELITE] ";
+            case "vip" -> "&e[VIP] ";
             default -> "";
         });
     }
@@ -214,14 +215,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§cDeaths: §f"+MunchySMP.compactNumber(deaths)).setScore(9);
         objective.getScore("§aPlaytime: §f"+playtime).setScore(8);
         objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(7);
-        objective.getScore("§f§lCRATES").setScore(6);
-        YamlConfiguration crateData = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "crate-keys.yml"));
-        String cratePath = p.getUniqueId().toString() + ".";
-        objective.getScore("§f▣ Common: §7"+MunchySMP.compactNumber(crateData.getLong(cratePath+"common",0))).setScore(5);
-        objective.getScore("§6▣ Gold: §7"+MunchySMP.compactNumber(crateData.getLong(cratePath+"gold",0))).setScore(4);
-        objective.getScore("§c▣ Mythic: §7"+MunchySMP.compactNumber(crateData.getLong(cratePath+"mythic",0))).setScore(3);
-        objective.getScore("§d▣ Amethyst: §7"+MunchySMP.compactNumber(crateData.getLong(cratePath+"amethyst",0))).setScore(2);
-        objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(1);
+        objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(6);
         p.setScoreboard(board);
     }
 
