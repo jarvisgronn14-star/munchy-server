@@ -22,6 +22,9 @@ import org.bukkit.NamespacedKey;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -128,11 +131,63 @@ public final class GameplaySystems implements CommandExecutor, Listener {
                 return true;
             }
             case "kit" -> { return giveKit(sender, args); }
+            case "discord" -> { return discordCommand(sender, args); }
             case "leaderboard", "lb" -> { return leaderboard(sender, args); }
             case "playershop" -> { return playerShop(sender, args); }
             case "spawner" -> { return spawnerCommand(sender, args); }
             default -> { return false; }
         }
+    }
+
+
+    private boolean discordCommand(CommandSender sender, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("set")) {
+            if (!sender.hasPermission("munchysmp.owner") && !sender.isOp()) {
+                msg(sender, "&cOnly the owner can change the Discord invite.");
+                return true;
+            }
+            if (args.length != 2) {
+                msg(sender, "&e/discord set <invite-link>");
+                return true;
+            }
+            String invite = args[1].trim();
+            if (!invite.startsWith("https://")) invite = "https://" + invite;
+            try {
+                URI uri = URI.create(invite);
+                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+                boolean validHost = host.equals("discord.gg")
+                        || (host.equals("discord.com") && uri.getPath() != null && uri.getPath().startsWith("/invite/"));
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || !validHost || uri.getUserInfo() != null) {
+                    msg(sender, "&cUse a valid discord.gg invite or discord.com/invite link.");
+                    return true;
+                }
+            } catch (IllegalArgumentException ex) {
+                msg(sender, "&cThat Discord invite link is invalid.");
+                return true;
+            }
+            plugin.getConfig().set("discord.invite", invite);
+            plugin.saveConfig();
+            msg(sender, "&aDiscord invite saved. Players can now use /discord.");
+            return true;
+        }
+        if (args.length != 0) {
+            msg(sender, "&e/discord or /discord set <invite-link>");
+            return true;
+        }
+        String invite = plugin.getConfig().getString("discord.invite", "").trim();
+        if (invite.isEmpty()) {
+            msg(sender, "&cThe Discord invite has not been configured yet. Ask the owner to use /discord set <invite-link>.");
+            return true;
+        }
+        if (sender instanceof Player player) {
+            TextComponent label = new TextComponent("§d§lJoin the MunchySMP Discord: ");
+            TextComponent link = new TextComponent("§b§n" + invite);
+            link.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, invite));
+            player.spigot().sendMessage(label, link);
+        } else {
+            sender.sendMessage("MunchySMP Discord: " + invite);
+        }
+        return true;
     }
 
     private long parseLong(String s) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return -1; } }
