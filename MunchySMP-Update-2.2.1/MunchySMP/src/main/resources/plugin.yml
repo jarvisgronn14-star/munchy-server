@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.2.5
+version: 2.2.6
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -103,6 +103,9 @@ commands:
     description: Inspect an online player's ender chest.
   shop:
     description: Open the MunchySMP shop.
+  blocks:
+    description: Open the building blocks shop.
+    usage: /blocks
   sharddrill:
     description: Give yourself a Shard Drill.
   afk:
