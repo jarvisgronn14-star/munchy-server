@@ -1,0 +1,8 @@
+MunchySMP 2.2.5
+
+- Auction House (/ah): search by item name, filter to your own listings, sort by cheapest or most expensive, and navigate pages.
+- Player Orders (/orders): search by item name, filter to your own orders, sort by price per item in either direction, and navigate pages.
+- Click your own auction listing to cancel it and return the item.
+- Click your own buy order to cancel it and refund escrow.
+- Existing buy, fulfil, listing, order creation, and persistent data formats are retained.
+- Includes the 2.2.4 /discord command and previous updates.
