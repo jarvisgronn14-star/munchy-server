@@ -50,6 +50,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private final File rankFile, susFile, punishmentFile;
     private final YamlConfiguration rankData, susData, punishments;
     private final Map<Integer, ShopEntry> shopSlots = new HashMap<>();
+    private final Map<UUID, Integer> shopQuantities = new HashMap<>();
+    private final Map<UUID, String> shopCategories = new HashMap<>();
+    private final Set<UUID> awaitingShopQuantity = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> mutedUntil = new ConcurrentHashMap<>();
     private final File afkShardFile;
     private final YamlConfiguration afkShardData;
@@ -302,6 +305,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "invsee" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null){p.sendMessage("§cPlayer not online.");return true;}p.openInventory(t.getInventory());return true; }
             case "enderchest" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null)return true;p.openInventory(t.getEnderChest());return true; }
             case "shop" -> { if(!(sender instanceof Player p))return true;openShop(p);return true; }
+            case "blocks" -> { if(!(sender instanceof Player p))return true;openCategory(p,"Blocks");return true; }
             case "afk" -> { return afkCommand(sender, args); }
             case "spawn" -> { if(!(sender instanceof Player p))return true;if(args.length>0&&args[0].equalsIgnoreCase("addshulker")){if(!allowed(sender,"munchysmp.admin"))return true;rewardShulkers.tag(p);return true;}World world=Bukkit.getWorlds().get(0);p.teleport(world.getSpawnLocation());p.sendMessage("§aTeleported to spawn. Staff can tag a filled shulker with /spawn addshulker.");return true; }
             case "sharddrill" -> { if(!allowed(sender,"munchysmp.admin"))return true;if(!(sender instanceof Player p))return true;ItemStack drill=new ItemStack(Material.NETHERITE_PICKAXE);ItemMeta meta=drill.getItemMeta();meta.setDisplayName("§5Shard Drill");meta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: 2500", "§dMunchySMP special tool"));meta.setUnbreakable(true);meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "shard_drill_damage"), PersistentDataType.INTEGER, 0);meta.addEnchant(Enchantment.EFFICIENCY,5,true);meta.addEnchant(Enchantment.UNBREAKING,3,true);drill.setItemMeta(meta);p.getInventory().addItem(drill);p.sendMessage("§aShard Drill given.");return true; }
@@ -396,7 +400,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         Inventory inv = Bukkit.createInventory(null, 54, SHOP_TITLE);
         Material[] icons = {Material.TOTEM_OF_UNDYING, Material.REDSTONE, Material.BRICKS, Material.END_STONE, Material.NETHERRACK, Material.COOKED_BEEF, Material.AMETHYST_SHARD};
         String[] names = {"PvP", "Redstone", "Blocks", "End", "Nether", "Food", "Shards"};
-        int[] slots = {10, 12, 14, 28, 30, 32, 34};
+        int[] slots = {20, 22, 24, 29, 31, 33, 40};
         for (int i=0;i<names.length;i++) inv.setItem(slots[i], item(icons[i], "&d&l"+names[i], "&7Click to browse this category"));
         inv.setItem(49,item(Material.GOLD_INGOT,"&6Your Balance","&f"+plugin.money(plugin.economy().balance(p)),"&dShards: &f"+currentShards(p)));
         p.openInventory(inv);
@@ -447,6 +451,46 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "End" -> { add(out,"ender_chest",Material.ENDER_CHEST,600,false,"Ender Chest"); add(out,"end_stone",Material.END_STONE,8,false,"End Stone"); add(out,"dragon_breath",Material.DRAGON_BREATH,500,false,"Dragon's Breath"); add(out,"end_rod",Material.END_ROD,50,false,"End Rod"); add(out,"chorus",Material.CHORUS_FRUIT,15,false,"Chorus Fruit"); add(out,"popped_chorus",Material.POPPED_CHORUS_FRUIT,20,false,"Popped Chorus Fruit"); add(out,"shulker_shell",Material.SHULKER_SHELL,500,false,"Shulker Shell"); add(out,"shulker_box",Material.SHULKER_BOX,1500,false,"Shulker Box"); }
             case "Nether" -> { add(out,"blaze_rod",Material.BLAZE_ROD,150,false,"Blaze Rod"); add(out,"nether_wart",Material.NETHER_WART,30,false,"Nether Wart"); add(out,"glowstone_dust",Material.GLOWSTONE_DUST,14,false,"Glowstone Dust"); add(out,"magma_cream",Material.MAGMA_CREAM,40,false,"Magma Cream"); add(out,"ghast_tear",Material.GHAST_TEAR,300,false,"Ghast Tear"); add(out,"quartz",Material.QUARTZ,15,false,"Nether Quartz"); add(out,"soul_sand",Material.SOUL_SAND,100,false,"Soul Sand"); add(out,"magma_block",Material.MAGMA_BLOCK,15,false,"Magma Block"); add(out,"crying_obsidian",Material.CRYING_OBSIDIAN,100,false,"Crying Obsidian"); }
             case "Food" -> { add(out,"potato",Material.POTATO,5,false,"Potato"); add(out,"berries",Material.SWEET_BERRIES,15,false,"Sweet Berries"); add(out,"melon",Material.MELON_SLICE,3,false,"Melon Slice"); add(out,"carrot",Material.CARROT,5,false,"Carrot"); add(out,"apple",Material.APPLE,10,false,"Apple"); add(out,"chicken",Material.COOKED_CHICKEN,12,false,"Cooked Chicken"); add(out,"beef",Material.COOKED_BEEF,20,false,"Cooked Beef"); add(out,"golden_carrot",Material.GOLDEN_CARROT,50,false,"Golden Carrot"); }
+            case "Blocks" -> {
+                add(out,"stone_bricks",Material.STONE_BRICKS,250,false,"Stone Bricks");
+                add(out,"polished_andesite",Material.POLISHED_ANDESITE,300,false,"Polished Andesite");
+                add(out,"polished_diorite",Material.POLISHED_DIORITE,300,false,"Polished Diorite");
+                add(out,"polished_granite",Material.POLISHED_GRANITE,300,false,"Polished Granite");
+                add(out,"smooth_stone",Material.SMOOTH_STONE,350,false,"Smooth Stone");
+                add(out,"quartz_block",Material.QUARTZ_BLOCK,900,false,"Quartz Block");
+                add(out,"quartz_pillar",Material.QUARTZ_PILLAR,1100,false,"Quartz Pillar");
+                add(out,"calcite",Material.CALCITE,500,false,"Calcite");
+                add(out,"tuff_bricks",Material.TUFF_BRICKS,450,false,"Tuff Bricks");
+                add(out,"deepslate_bricks",Material.DEEPSLATE_BRICKS,500,false,"Deepslate Bricks");
+                add(out,"polished_deepslate",Material.POLISHED_DEEPSLATE,450,false,"Polished Deepslate");
+                add(out,"blackstone",Material.BLACKSTONE,350,false,"Blackstone");
+                add(out,"polished_blackstone",Material.POLISHED_BLACKSTONE,450,false,"Polished Blackstone");
+                add(out,"bricks",Material.BRICKS,500,false,"Bricks");
+                add(out,"sandstone",Material.SANDSTONE,300,false,"Sandstone");
+                add(out,"red_sandstone",Material.RED_SANDSTONE,400,false,"Red Sandstone");
+                add(out,"glass",Material.GLASS,250,false,"Glass");
+                add(out,"tinted_glass",Material.TINTED_GLASS,1200,false,"Tinted Glass");
+                add(out,"white_stained_glass",Material.WHITE_STAINED_GLASS,350,false,"White Stained Glass");
+                add(out,"glass_pane",Material.GLASS_PANE,200,false,"Glass Pane");
+                add(out,"white_concrete",Material.WHITE_CONCRETE,400,false,"White Concrete");
+                add(out,"red_concrete",Material.RED_CONCRETE,400,false,"Red Concrete");
+                add(out,"blue_concrete",Material.BLUE_CONCRETE,400,false,"Blue Concrete");
+                add(out,"black_concrete",Material.BLACK_CONCRETE,450,false,"Black Concrete");
+                add(out,"white_concrete_powder",Material.WHITE_CONCRETE_POWDER,250,false,"White Concrete Powder");
+                add(out,"terracotta",Material.TERRACOTTA,400,false,"Terracotta");
+                add(out,"white_terracotta",Material.WHITE_TERRACOTTA,450,false,"White Terracotta");
+                add(out,"oak_planks",Material.OAK_PLANKS,200,false,"Oak Planks");
+                add(out,"spruce_planks",Material.SPRUCE_PLANKS,200,false,"Spruce Planks");
+                add(out,"dark_oak_planks",Material.DARK_OAK_PLANKS,250,false,"Dark Oak Planks");
+                add(out,"oak_log",Material.OAK_LOG,250,false,"Oak Logs");
+                add(out,"stone_slab",Material.STONE_SLAB,200,false,"Stone Slab");
+                add(out,"stone_stairs",Material.STONE_BRICK_STAIRS,250,false,"Stone Brick Stairs");
+                add(out,"lantern",Material.LANTERN,800,false,"Lantern");
+                add(out,"sea_lantern",Material.SEA_LANTERN,1200,false,"Sea Lantern");
+                add(out,"glowstone",Material.GLOWSTONE,600,false,"Glowstone");
+                add(out,"shroomlight",Material.SHROOMLIGHT,900,false,"Shroomlight");
+                add(out,"moss_block",Material.MOSS_BLOCK,500,false,"Moss Block");
+            }
             case "Shards" -> {
                 out.add(gear("shard_silk_pick",Material.DIAMOND_PICKAXE,1500,"Shard Pickaxe (Silk Touch)",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING,Enchantment.SILK_TOUCH},new int[]{5,3,1,1},"shard3x3"));
                 out.add(gear("shard_fortune_pick",Material.DIAMOND_PICKAXE,1500,"Shard Pickaxe (Fortune III)",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING,Enchantment.FORTUNE},new int[]{5,3,1,3},"shard3x3"));
@@ -479,30 +523,75 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if(product.enchants().length>0){ItemMeta im=stack.getItemMeta();for(int i=0;i<product.enchants().length;i++)im.addEnchant(product.enchants()[i],product.levels()[i],true);if(product.special().equals("shard3x3")||product.special().equals("treechop")){im.setUnbreakable(true);im.getPersistentDataContainer().set(new NamespacedKey(plugin,"munchy_special_tool"),PersistentDataType.STRING,product.id());im.getPersistentDataContainer().set(new NamespacedKey(plugin,"munchy_tool_damage"),PersistentDataType.INTEGER,0);}stack.setItemMeta(im);}
         return stack;
     }
-    private void openCategory(Player p,String category){Inventory inv=Bukkit.createInventory(null,54,categoryTitle(category));int slot=0;if(category.equals("Blocks")){inv.setItem(22,item(Material.BARRIER,"&cComing Soon","&7The Blocks category is undecided for now."));}else{for(ShopProduct product:products(category)){if(slot>=45)break;inv.setItem(slot,productIcon(product));slot++;}}inv.setItem(49,item(Material.ARROW,"&cBack to Shop","&7Return to categories"));p.openInventory(inv);}
+    private void openCategory(Player p,String category){
+        shopCategories.put(p.getUniqueId(),category);
+        int quantity=shopQuantities.getOrDefault(p.getUniqueId(),1);
+        Inventory inv=Bukkit.createInventory(null,54,categoryTitle(category));
+        inv.setItem(0,item(Material.PAPER,"&eBuying: &f"+quantity,"&7Choose how many of each item to buy"));
+        inv.setItem(2,item(Material.REDSTONE,"&cBuy 1","&7Purchase one item"));
+        inv.setItem(3,item(Material.GOLD_INGOT,"&eBuy 10","&7Purchase ten items"));
+        inv.setItem(5,item(Material.DIAMOND,"&bBuy 64","&7Purchase one full stack"));
+        inv.setItem(6,item(Material.NAME_TAG,"&dCustom amount","&7Click, then type a number in chat"));
+        inv.setItem(4,item(Material.ARROW,"&cBack to Shop","&7Return to categories"));
+        int[] grid={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43,46,47,48,49,50,51,52};
+        List<ShopProduct> list=products(category);
+        for(int i=0;i<Math.min(grid.length,list.size());i++){
+            ItemStack icon=productIcon(list.get(i));
+            ItemMeta meta=icon.getItemMeta();
+            List<String> lore=meta.hasLore()?new ArrayList<>(meta.getLore()):new ArrayList<>();
+            lore.add("§7Selected quantity: §f"+quantity);
+            lore.add("§7Total: §a"+plugin.money(list.get(i).price()*quantity));
+            meta.setLore(lore);icon.setItemMeta(meta);inv.setItem(grid[i],icon);
+        }
+        p.openInventory(inv);
+    }
+
+    @EventHandler public void onShopQuantityChat(AsyncPlayerChatEvent event){
+        Player p=event.getPlayer();
+        if(!awaitingShopQuantity.remove(p.getUniqueId()))return;
+        event.setCancelled(true);
+        String input=event.getMessage().trim();
+        int amount;
+        try{amount=Integer.parseInt(input);}catch(NumberFormatException ex){p.sendMessage("§cEnter a whole number between 1 and 2304.");return;}
+        if(amount<1||amount>2304){p.sendMessage("§cEnter a whole number between 1 and 2304.");return;}
+        shopQuantities.put(p.getUniqueId(),amount);
+        String category=shopCategories.getOrDefault(p.getUniqueId(),"Blocks");
+        Bukkit.getScheduler().runTask(plugin,()->openCategory(p,category));
+    }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
         if(!(e.getWhoClicked() instanceof Player p))return;String title=e.getView().getTitle();
         if(!title.equals(SHOP_TITLE)&&!title.startsWith(MunchySMP.color("&5Shop: &d")))return;
         e.setCancelled(true);if(e.getClickedInventory()==null||e.getClickedInventory()!=e.getView().getTopInventory())return;
         ItemStack clicked=e.getCurrentItem();if(clicked==null||!clicked.hasItemMeta())return;
         if(title.equals(SHOP_TITLE)){String n=ChatColor.stripColor(clicked.getItemMeta().getDisplayName());if(Set.of("PvP","Redstone","Blocks","End","Nether","Food","Shards").contains(n))openCategory(p,n);return;}
+        String display=ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
+        String category=ChatColor.stripColor(title).replace("Shop: ","");
         if(clicked.getType()==Material.ARROW){openShop(p);return;}
+        if(display.equals("Buy 1")){shopQuantities.put(p.getUniqueId(),1);openCategory(p,category);return;}
+        if(display.equals("Buy 10")){shopQuantities.put(p.getUniqueId(),10);openCategory(p,category);return;}
+        if(display.equals("Buy 64")){shopQuantities.put(p.getUniqueId(),64);openCategory(p,category);return;}
+        if(display.equals("Custom amount")){awaitingShopQuantity.add(p.getUniqueId());p.closeInventory();p.sendMessage("§dShop §7» §fType the amount you want to buy (1-2304) in chat.");return;}
         String id=clicked.getItemMeta().getPersistentDataContainer().get(new NamespacedKey(plugin,"shop_product"),PersistentDataType.STRING);if(id==null)return;
-        String category=ChatColor.stripColor(title).replace("Shop: ","");ShopProduct product=products(category).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(product==null)return;
-        purchase(p,product);
+        ShopProduct product=products(category).stream().filter(x->x.id().equals(id)).findFirst().orElse(null);if(product==null)return;
+        purchase(p,product,shopQuantities.getOrDefault(p.getUniqueId(),1));
     }
-    private void purchase(Player p,ShopProduct product){
-        if(product.shards()&&currentShards(p)<product.price()){p.sendMessage("§cNot enough shards. Price: "+product.price()+" shards.");return;}
-        if(!product.shards()&&plugin.economy().balance(p)<product.price()){p.sendMessage("§cNot enough money. Price: "+plugin.money(product.price()));return;}
-        ItemStack reward;
-        if(product.id().endsWith("_key")){reward=null;}
-        else reward=productIcon(product);
+    private void purchase(Player p,ShopProduct product,int quantity){
+        quantity=Math.max(1,Math.min(2304,quantity));
+        long total=product.price()*quantity;
+        if(product.shards()&&currentShards(p)<total){p.sendMessage("§cNot enough shards. Total price: "+total+" shards.");return;}
+        if(!product.shards()&&plugin.economy().balance(p)<total){p.sendMessage("§cNot enough money. Total price: "+plugin.money(total));return;}
+        ItemStack reward=product.id().endsWith("_key")?null:productIcon(product);
         if(reward!=null){ItemMeta rm=reward.getItemMeta();if(rm!=null)rm.getPersistentDataContainer().remove(new NamespacedKey(plugin,"shop_product"));if(rm!=null)reward.setItemMeta(rm);}
         if(product.special().startsWith("spawner:")){try{org.bukkit.inventory.meta.BlockStateMeta bm=(org.bukkit.inventory.meta.BlockStateMeta)reward.getItemMeta();org.bukkit.block.CreatureSpawner cs=(org.bukkit.block.CreatureSpawner)bm.getBlockState();cs.setSpawnedType(EntityType.valueOf(product.special().substring(8)));bm.setBlockState(cs);bm.getPersistentDataContainer().set(new NamespacedKey(plugin,"stacked_spawner_type"),PersistentDataType.STRING,product.special().substring(8));reward.setItemMeta(bm);}catch(Exception ex){p.sendMessage("§cCould not create that spawner.");return;}}
-        if(reward!=null && p.getInventory().firstEmpty()==-1){p.sendMessage("§cYour inventory is full. Make room before purchasing.");return;}
-        if(product.shards())setCurrentShards(p,currentShards(p)-product.price());else plugin.economy().withdraw(p,product.price());
-        if(product.id().endsWith("_key")){String tier=product.id().replace("_key","");CrateManager.addKey(plugin,p.getUniqueId(),tier,1);p.sendMessage("§aPurchased 1 "+tier.substring(0,1).toUpperCase(Locale.ROOT)+tier.substring(1)+" Crate key. Use /crates to view your keys.");}
-        else {p.getInventory().addItem(reward);p.sendMessage("§aPurchased "+product.display()+" for "+product.price()+(product.shards()?" shards":" dollars")+".");}
+        if(product.shards())setCurrentShards(p,currentShards(p)-total);else plugin.economy().withdraw(p,total);
+        if(product.id().endsWith("_key")){String tier=product.id().replace("_key","");CrateManager.addKey(plugin,p.getUniqueId(),tier,quantity);p.sendMessage("§aPurchased "+quantity+" "+tier.substring(0,1).toUpperCase(Locale.ROOT)+tier.substring(1)+" Crate key(s) for "+total+". Use /crates to view your keys.");}
+        else {
+            reward.setAmount(quantity);
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(reward);
+            int leftover=overflow.values().stream().mapToInt(ItemStack::getAmount).sum();
+            if(leftover>0){long refund=product.price()*leftover;if(product.shards())setCurrentShards(p,currentShards(p)+refund);else plugin.economy().deposit(p,refund);p.sendMessage("§eInventory space limited the purchase; refunded "+leftover+" item(s).");}
+            p.sendMessage("§aPurchased "+(quantity-leftover)+"x "+product.display()+".");
+        }
     }
 
     @EventHandler public void onMove(PlayerMoveEvent e){Player p=e.getPlayer();if(frozen.contains(p.getUniqueId())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ())){e.setTo(e.getFrom());return;}if(e.getTo()==null||p.isFlying()||p.isInsideVehicle()||p.getGameMode()!=GameMode.SURVIVAL)return;double dx=e.getTo().getX()-e.getFrom().getX(),dz=e.getTo().getZ()-e.getFrom().getZ();if(dx*dx+dz*dz>4.0&&p.getVelocity().getY()>=-0.1){flag(p,"Unusual horizontal movement (review only)");}}
