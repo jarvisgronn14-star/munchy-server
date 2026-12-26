@@ -122,7 +122,6 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "vip" -> "&a[VIP] "; case "elite" -> "&b[ELITE] "; case "god" -> "&6[GOD] ";
             case "prime" -> "&d[PRIME] "; case "pig" -> "&5[PIG] "; case "pig+" -> "&c&l[PIG+] ";
             case "media" -> "&b[MEDIA] "; case "media+" -> "&d&l[MEDIA+] ";
-            case "media" -> "&b[MEDIA] "; case "media+" -> "&d&l[MEDIA+] ";
             default -> "&7";
         }) + p.getName());
         updateTab(p);
@@ -135,6 +134,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "helper" -> "&a[HELPER] "; case "member", "default" -> "&7[MEMBER] ";
             case "vip" -> "&a[VIP] "; case "elite" -> "&b[ELITE] "; case "god" -> "&6[GOD] ";
             case "prime" -> "&d[PRIME] "; case "pig" -> "&5[PIG] "; case "pig+" -> "&c&l[PIG+] ";
+            case "media" -> "&b[MEDIA] "; case "media+" -> "&d&l[MEDIA+] ";
             default -> "&7";
         });
     }
