@@ -41,7 +41,6 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         holder.inventory = inv;
         inv.setItem(45, button(Material.LIME_STAINED_GLASS_PANE, "&a&lSell & Close", "&7Close the menu to sell your items."));
         inv.setItem(49, button(Material.EMERALD, "&a&lReview Sale", "&7Check the total before selling."));
-        inv.setItem(53, button(Material.PAPER, "&dHow to Sell", "&7Place items in the top slots.", "&7Then click Review Sale."));
         return inv;
     }
 
