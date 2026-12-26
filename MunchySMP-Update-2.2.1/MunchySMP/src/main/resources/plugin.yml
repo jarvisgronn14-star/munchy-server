@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.2.7
+version: 2.2.8
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -123,7 +123,7 @@ commands:
     usage: /eco <give|take> [player] <amount>
   kit:
     description: Claim a kit.
-    usage: /kit <member|vip|elite|god|prime|pig|pig+> or /kit edit <rank>
+    usage: /kit <member|vip|elite|god|prime|pig|pig+|media|media+> or /kit edit <rank>
   leaderboard:
     description: View server leaderboards.
     aliases: [lb]
@@ -211,4 +211,10 @@ permissions:
     default: false
   munchysmp.kit.pig+:
     description: Access to Pig+ and lower kits.
+    default: false
+  munchysmp.kit.media:
+    description: Access to the Media kit.
+    default: false
+  munchysmp.kit.media+:
+    description: Access to the Media+ and Media kits.
     default: false
