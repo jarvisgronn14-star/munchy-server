@@ -447,7 +447,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         String[] names = {"PvP", "Redstone", "Blocks", "End", "Nether", "Food", "Shards"};
         int[] slots = {20, 22, 24, 29, 31, 33, 40};
         for (int i=0;i<names.length;i++) inv.setItem(slots[i], item(icons[i], "&d&l"+names[i], "&7Click to browse this category"));
-        inv.setItem(49,item(Material.GOLD_INGOT,"&6Your Balance","&f"+plugin.money(plugin.economy().balance(p)),"&dShards: &f"+currentShards(p)));
+        inv.setItem(49,item(Material.GOLD_INGOT,"&aYour Balance","&a"+plugin.money(plugin.economy().balance(p)),"&dShards: &5"+MunchySMP.compactNumber(currentShards(p))));
         p.openInventory(inv);
     }
 
