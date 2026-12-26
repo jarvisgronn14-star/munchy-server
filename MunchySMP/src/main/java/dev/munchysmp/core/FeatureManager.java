@@ -38,6 +38,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private final Set<UUID> frozen = new HashSet<>();
     private final Set<UUID> vanished = new HashSet<>();
     private final Set<UUID> drilling = new HashSet<>();
+    private final Set<UUID> shardToolProcessing = new HashSet<>();
     private final Set<UUID> afk = new HashSet<>();
     private final Map<UUID, Scoreboard> scoreboards = new HashMap<>();
     private final File hourlyFile;
@@ -491,29 +492,69 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private void flag(Player p,String why){List<String> list=suspicious.computeIfAbsent(p.getUniqueId(),k->new ArrayList<>());if(list.size()>100)list.remove(0);list.add(System.currentTimeMillis()+": "+why);susData.set(p.getUniqueId().toString(),list);save(susData,susFile);for(Player staff:Bukkit.getOnlinePlayers())if(staff.isOp()||staff.hasPermission("munchysmp.admin"))staff.sendMessage("§c[SUS] §e"+p.getName()+" §7- "+why);}
 
     @EventHandler public void onShardShopToolBreak(BlockBreakEvent e) {
-        Player p=e.getPlayer(); if(e.isCancelled())return;
-        ItemStack tool=p.getInventory().getItemInMainHand(); if(!tool.hasItemMeta())return;
-        ItemMeta meta=tool.getItemMeta(); String id=meta.getPersistentDataContainer().get(new NamespacedKey(plugin,"munchy_special_tool"),PersistentDataType.STRING);
-        if(id==null)return;
-        Set<Block> extra=new LinkedHashSet<>(); Block origin=e.getBlock();
-        if(id.equals("shard_axe")) {
-            if(!origin.getType().name().endsWith("_LOG")&&!origin.getType().name().endsWith("_WOOD")&&!origin.getType().name().endsWith("_STEM")&&!origin.getType().name().endsWith("_HYPHAE"))return;
-            Queue<Block> queue=new ArrayDeque<>();Set<Block> seen=new HashSet<>();queue.add(origin);seen.add(origin);
-            while(!queue.isEmpty()&&seen.size()<128){Block b=queue.remove();for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){if(x==0&&y==0&&z==0)continue;Block n=b.getRelative(x,y,z);String t=n.getType().name();if((t.endsWith("_LOG")||t.endsWith("_WOOD")||t.endsWith("_STEM")||t.endsWith("_HYPHAE"))&&seen.add(n))queue.add(n);}}
-            extra.addAll(seen);extra.remove(origin);
+        Player p = e.getPlayer();
+        if (e.isCancelled() || shardToolProcessing.contains(p.getUniqueId())) return;
+        ItemStack tool = p.getInventory().getItemInMainHand();
+        if (!tool.hasItemMeta()) return;
+        ItemMeta meta = tool.getItemMeta();
+        String id = meta.getPersistentDataContainer().get(new NamespacedKey(plugin, "munchy_special_tool"), PersistentDataType.STRING);
+        if (id == null) return;
+
+        Set<Block> extra = new LinkedHashSet<>();
+        Block origin = e.getBlock();
+        if (id.equals("shard_axe")) {
+            if (!origin.getType().name().endsWith("_LOG") && !origin.getType().name().endsWith("_WOOD") && !origin.getType().name().endsWith("_STEM") && !origin.getType().name().endsWith("_HYPHAE")) return;
+            Queue<Block> queue = new ArrayDeque<>();
+            Set<Block> seen = new HashSet<>();
+            queue.add(origin); seen.add(origin);
+            while (!queue.isEmpty() && seen.size() < 128) {
+                Block b = queue.remove();
+                for (int x=-1; x<=1; x++) for (int y=-1; y<=1; y++) for (int z=-1; z<=1; z++) {
+                    if (x==0 && y==0 && z==0) continue;
+                    Block n = b.getRelative(x,y,z); String t = n.getType().name();
+                    if ((t.endsWith("_LOG") || t.endsWith("_WOOD") || t.endsWith("_STEM") || t.endsWith("_HYPHAE")) && seen.add(n)) queue.add(n);
+                }
+            }
+            extra.addAll(seen); extra.remove(origin);
         } else {
-            if(!id.equals("shard_silk_pick")&&!id.equals("shard_fortune_pick")&&!id.equals("shard_shovel"))return;
-            Vector dir=p.getLocation().getDirection();boolean xAxis=Math.abs(dir.getX())>Math.abs(dir.getZ());
-            for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){if(a==0&&b==0)continue;Block n=origin.getRelative(xAxis?a:b, xAxis?b:0, xAxis?0:a);extra.add(n);}
+            if (!id.equals("shard_silk_pick") && !id.equals("shard_fortune_pick") && !id.equals("shard_shovel")) return;
+            Vector dir = p.getLocation().getDirection();
+            boolean xAxis = Math.abs(dir.getX()) > Math.abs(dir.getZ());
+            for (int a=-1; a<=1; a++) for (int b=-1; b<=1; b++) {
+                if (a==0 && b==0) continue;
+                extra.add(origin.getRelative(xAxis ? a : b, xAxis ? b : 0, xAxis ? 0 : a));
+            }
         }
-        int broken=1;
-        for(Block b:extra){if(b.getType().isAir()||b.getType().getHardness()<0||b.getState() instanceof InventoryHolder||b.getType().name().contains("SPAWNER"))continue;
-            BlockBreakEvent extraEvent=new BlockBreakEvent(b,p);Bukkit.getPluginManager().callEvent(extraEvent);if(extraEvent.isCancelled())continue;
-            b.breakNaturally(tool);broken++;
+
+        // Extra BlockBreakEvents are fired below so protection plugins can inspect each block.
+        // Guard this player's special-tool handler to prevent those events recursively starting another 3x3.
+        shardToolProcessing.add(p.getUniqueId());
+        try {
+            int broken = 1;
+            for (Block b : extra) {
+                if (b.getType().isAir() || b.getType().getHardness() < 0 || b.getState() instanceof InventoryHolder || b.getType().name().contains("SPAWNER")) continue;
+                BlockBreakEvent extraEvent = new BlockBreakEvent(b, p);
+                Bukkit.getPluginManager().callEvent(extraEvent);
+                if (extraEvent.isCancelled()) continue;
+                b.breakNaturally(tool);
+                broken++;
+            }
+            int used = meta.getPersistentDataContainer().getOrDefault(new NamespacedKey(plugin, "munchy_tool_damage"), PersistentDataType.INTEGER, 0) + broken;
+            if (used >= 2500) {
+                p.getInventory().setItemInMainHand(null);
+                p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1, 1);
+                p.sendMessage("§cYour shard tool has broken.");
+            } else {
+                meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "munchy_tool_damage"), PersistentDataType.INTEGER, used);
+                List<String> lore = new ArrayList<>(meta.hasLore() ? meta.getLore() : List.of());
+                lore.removeIf(line -> ChatColor.stripColor(line).contains("Durability:"));
+                lore.add("§7Durability: " + (2500-used) + "/2500");
+                meta.setLore(lore);
+                tool.setItemMeta(meta);
+            }
+        } finally {
+            shardToolProcessing.remove(p.getUniqueId());
         }
-        int used=meta.getPersistentDataContainer().getOrDefault(new NamespacedKey(plugin,"munchy_tool_damage"),PersistentDataType.INTEGER,0)+broken;
-        if(used>=2500){p.getInventory().setItemInMainHand(null);p.playSound(p.getLocation(),Sound.ENTITY_ITEM_BREAK,1,1);p.sendMessage("§cYour shard tool has broken.");}
-        else {meta.getPersistentDataContainer().set(new NamespacedKey(plugin,"munchy_tool_damage"),PersistentDataType.INTEGER,used);List<String> lore=new ArrayList<>(meta.hasLore()?meta.getLore():List.of());lore.removeIf(line->ChatColor.stripColor(line).contains("Durability:"));lore.add("§7Durability: "+(2500-used)+"/2500");meta.setLore(lore);tool.setItemMeta(meta);}
     }
 
     @EventHandler public void onDrillBreak(BlockBreakEvent e){Player p=e.getPlayer();if(e.isCancelled()||drilling.contains(p.getUniqueId()))return;ItemStack tool=p.getInventory().getItemInMainHand();if(tool.getType()!=Material.NETHERITE_PICKAXE||!tool.hasItemMeta()||!"§5Shard Drill".equals(tool.getItemMeta().getDisplayName()))return;Block origin=e.getBlock();if(origin.getType().isAir()||origin.getType().getHardness()<0)return;drilling.add(p.getUniqueId());e.setDropItems(true);int damage=1;Vector direction=p.getLocation().getDirection();boolean xAxis=Math.abs(direction.getX())>Math.abs(direction.getZ());for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){if(a==0&&b==0)continue;Block block=origin.getRelative(xAxis?a: b, xAxis?b:0, xAxis?0:a);if(block.getType().isAir()||block.getType().getHardness()<0||block.getState() instanceof org.bukkit.inventory.InventoryHolder||block.getType().name().contains("SPAWNER"))continue;BlockBreakEvent extra=new BlockBreakEvent(block,p);Bukkit.getPluginManager().callEvent(extra);if(!extra.isCancelled()){block.breakNaturally(tool);damage++;}}ItemMeta drillMeta=tool.getItemMeta();NamespacedKey drillKey=new NamespacedKey(plugin, "shard_drill_damage");int used=drillMeta.getPersistentDataContainer().getOrDefault(drillKey, PersistentDataType.INTEGER, 0)+damage; if(used>=2500){p.getInventory().setItemInMainHand(null);p.playSound(p.getLocation(),Sound.ENTITY_ITEM_BREAK,1,1);}else{drillMeta.getPersistentDataContainer().set(drillKey,PersistentDataType.INTEGER,used);drillMeta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: "+(2500-used)+"/2500", "§dMunchySMP special tool"));tool.setItemMeta(drillMeta);}p.spawnParticle(Particle.PORTAL,origin.getLocation().add(.5,.5,.5),12,.3,.3,.3,.05);drilling.remove(p.getUniqueId());}

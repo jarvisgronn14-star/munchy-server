@@ -1,0 +1,3 @@
+MunchySMP 2.1.8
+
+Fixed a critical recursive BlockBreakEvent bug in shard shop pickaxes, shovel and axe. Extra blocks are now processed without recursively activating the special-tool ability, preventing server hangs/crashes while preserving protection-plugin event checks.
