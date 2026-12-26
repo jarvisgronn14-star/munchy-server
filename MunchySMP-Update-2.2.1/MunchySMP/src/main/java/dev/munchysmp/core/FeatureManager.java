@@ -775,7 +775,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         inv.setItem(11, item(Material.RED_DYE, "&c-1", "&7Remove 1"));
         inv.setItem(13, item(Material.PAPER, "&eQuantity: &f" + quantity, "&7This quantity is saved for this block only."));
         inv.setItem(15, item(Material.LIME_DYE, "&a+1", "&7Add 1"));
-        inv.setItem(16, item(Material.LIME_TORCH, "&a+10", "&7Add 10"));
+        inv.setItem(16, item(Material.LIME_STAINED_GLASS_PANE, "&a+10", "&7Add 10"));
         inv.setItem(17, item(Material.EMERALD, "&a+64", "&7Add 64"));
         inv.setItem(22, item(Material.GOLD_INGOT, "&aBuy " + quantity, "&7Total: &f" + plugin.money(product.price() * quantity)));
         inv.setItem(26, item(Material.ARROW, "&cBack to Blocks"));
@@ -892,7 +892,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
     }
 
-    @EventHandler public void onMove(PlayerMoveEvent e){Player p=e.getPlayer();if(frozen.contains(p.getUniqueId())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ())){e.setTo(e.getFrom());return;}if(e.getTo()==null||p.isFlying()||p.isInsideVehicle()||p.getGameMode()!=GameMode.SURVIVAL)return;double dx=e.getTo().getX()-e.getFrom().getX(),dz=e.getTo().getZ()-e.getFrom().getZ();if(dx*dx+dz*dz>4.0&&p.getVelocity().getY()>=-0.1){flag(p,"Unusual horizontal movement (review only)");}}
+    @EventHandler public void onMove(PlayerMoveEvent e){Player p=e.getPlayer();if(e.getTo()!=null&&afk.contains(p.getUniqueId())&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){afk.remove(p.getUniqueId());resetAfkTimer(p.getUniqueId().toString());p.sendMessage(plugin.message("&cYou moved, so AFK mode was disabled."));updateScoreboard(p);}if(frozen.contains(p.getUniqueId())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ())){e.setTo(e.getFrom());return;}if(e.getTo()==null||p.isFlying()||p.isInsideVehicle()||p.getGameMode()!=GameMode.SURVIVAL)return;double dx=e.getTo().getX()-e.getFrom().getX(),dz=e.getTo().getZ()-e.getFrom().getZ();if(dx*dx+dz*dz>4.0&&p.getVelocity().getY()>=-0.1){flag(p,"Unusual horizontal movement (review only)");}}
     private void flag(Player p,String why){List<String> list=suspicious.computeIfAbsent(p.getUniqueId(),k->new ArrayList<>());if(list.size()>100)list.remove(0);list.add(System.currentTimeMillis()+": "+why);susData.set(p.getUniqueId().toString(),list);save(susData,susFile);for(Player staff:Bukkit.getOnlinePlayers())if(staff.isOp()||staff.hasPermission("munchysmp.admin"))staff.sendMessage("§c[SUS] §e"+p.getName()+" §7- "+why);}
 
     @EventHandler public void onShardShopToolBreak(BlockBreakEvent e) {
