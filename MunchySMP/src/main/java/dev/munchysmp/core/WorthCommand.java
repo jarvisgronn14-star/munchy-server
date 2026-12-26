@@ -1,0 +1,64 @@
+package dev.munchysmp.core;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.command.*;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.*;
+
+public final class WorthCommand implements CommandExecutor, TabCompleter, Listener {
+    private static final String TITLE = "§5§lItem Worth";
+    private final MunchySMP plugin;
+    private final Map<UUID,Integer> pages = new HashMap<>();
+    private final List<Material> priced = new ArrayList<>();
+    public WorthCommand(MunchySMP plugin) { this.plugin=plugin; refresh(); }
+    private void refresh() {
+        priced.clear();
+        for (Material m: Material.values()) if (!m.isAir() && m.isItem() && plugin.worth(m)>=0) priced.add(m);
+        priced.sort(Comparator.comparing(Material::name));
+    }
+    private ItemStack button(Material type,String name,String... lore) {
+        ItemStack i=new ItemStack(type); ItemMeta meta=i.getItemMeta(); meta.setDisplayName(MunchySMP.color(name));
+        meta.setLore(Arrays.stream(lore).map(MunchySMP::color).toList()); i.setItemMeta(meta); return i;
+    }
+    private void open(Player p,int page) {
+        refresh(); int max=Math.max(0,(priced.size()-1)/45); page=Math.max(0,Math.min(page,max)); pages.put(p.getUniqueId(),page);
+        Inventory inv=Bukkit.createInventory(null,54,TITLE);
+        int start=page*45;
+        for(int slot=0;slot<45 && start+slot<priced.size();slot++) {
+            Material m=priced.get(start+slot); ItemStack i=new ItemStack(m); ItemMeta meta=i.getItemMeta();
+            meta.setLore(List.of("§7Sell price: §a"+plugin.money(plugin.worth(m))+" each","§8Click for price details")); i.setItemMeta(meta); inv.setItem(slot,i);
+        }
+        inv.setItem(45,button(Material.ARROW,"&dPrevious page","&7Page "+Math.max(1,page)+" of "+(max+1)));
+        inv.setItem(49,button(Material.BOOK,"&5&lItem Worth","&7Items with configured sell prices","&7Total priced materials: "+priced.size()));
+        inv.setItem(53,button(Material.ARROW,"&dNext page","&7Page "+(page+1)+" of "+(max+1)));
+        p.openInventory(inv);
+    }
+    @EventHandler public void click(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !TITLE.equals(e.getView().getTitle())) return;
+        e.setCancelled(true); int slot=e.getRawSlot(); if(slot<0 || slot>=54)return;
+        int page=pages.getOrDefault(p.getUniqueId(),0);
+        if(slot==45){open(p,page-1);return;} if(slot==53){open(p,page+1);return;}
+        ItemStack i=e.getCurrentItem(); if(i==null||i.getType().isAir()||!i.getType().isItem())return;
+        double value=plugin.worth(i.getType()); if(value>=0)p.sendMessage(plugin.message("&e"+WorthCommand.pretty(i.getType())+" &7is worth &a"+plugin.money(value)+" &7per item."));
+    }
+    @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args) {
+        if(!sender.hasPermission("munchysmp.worth")){sender.sendMessage(plugin.message("&cYou don't have permission."));return true;}
+        if(!(sender instanceof Player p)){sender.sendMessage(plugin.message("&cPlayers only."));return true;}
+        if(args.length==0){open(p,0);return true;}
+        if(args[0].equalsIgnoreCase("hand")){ItemStack hand=p.getInventory().getItemInMainHand();if(hand.getType().isAir()){p.sendMessage(plugin.message("&cYour hand is empty."));return true;}show(p,hand.getType(),hand.getAmount());return true;}
+        if(args[0].equalsIgnoreCase("inventory")||args[0].equalsIgnoreCase("inv")){double total=0;for(ItemStack i:p.getInventory().getStorageContents())if(i!=null&&!i.getType().isAir()&&plugin.worth(i.getType())>=0)total+=plugin.worth(i.getType())*i.getAmount();p.sendMessage(plugin.message("&eYour inventory is worth &a"+plugin.money(total)));return true;}
+        Material m=Material.matchMaterial(String.join("_",args)); if(m==null||m.isAir()){p.sendMessage(plugin.message("&cUnknown item."));return true;}show(p,m,1);return true;
+    }
+    private void show(Player p,Material m,int amount){double v=plugin.worth(m);if(v<0)p.sendMessage(plugin.message("&cNo sell price is configured for that item."));else p.sendMessage(plugin.message("&e"+pretty(m)+" x"+amount+" = &a"+plugin.money(v*amount)+" &7("+plugin.money(v)+" each)"));}
+    static String pretty(Material m){StringBuilder b=new StringBuilder();for(String w:m.name().toLowerCase(Locale.ROOT).split("_")){if(b.length()>0)b.append(' ');b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}return b.toString();}
+    @Override public List<String> onTabComplete(CommandSender s,Command c,String a,String[] args){return args.length==1?List.of("hand","inventory","bamboo","kelp"):Collections.emptyList();}
+}
