@@ -1,17 +1,26 @@
+name: Build MunchySMP
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: temurin
 
-      - name: Build plugin
+      - name: Build MunchySMP
         run: mvn -f MunchySMP/pom.xml clean package
 
       - name: Upload plugin
