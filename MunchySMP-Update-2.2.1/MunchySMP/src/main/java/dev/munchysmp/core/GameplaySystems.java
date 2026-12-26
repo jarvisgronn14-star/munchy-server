@@ -192,14 +192,14 @@ public final class GameplaySystems implements CommandExecutor, Listener {
 
     private long parseLong(String s) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return -1; } }
 
-    private static final List<String> RANK_KITS = List.of("member", "vip", "elite", "god", "prime", "pig", "pig+");
+    private static final List<String> RANK_KITS = List.of("member", "vip", "elite", "god", "prime", "pig", "pig+", "media", "media+");
 
     private boolean giveKit(CommandSender sender, String[] args) {
         if (!(sender instanceof Player p)) { msg(sender, "&cPlayers only."); return true; }
         if (args.length == 2 && args[0].equalsIgnoreCase("edit")) {
             if (!sender.hasPermission("munchysmp.owner") && !sender.isOp()) { msg(sender, "&cOnly the owner can edit kits."); return true; }
             String editKit = args[1].toLowerCase(Locale.ROOT);
-            if (!RANK_KITS.contains(editKit)) { msg(sender, "&e/kit edit <member|vip|elite|god|prime|pig|pig+>"); return true; }
+            if (!RANK_KITS.contains(editKit)) { msg(sender, "&e/kit edit <member|vip|elite|god|prime|pig|pig+|media|media+>"); return true; }
             Inventory editor = Bukkit.createInventory(null, 54, KIT_EDITOR_PREFIX + editKit);
             List<?> saved = kits.getList("kits." + editKit + ".items");
             if (saved != null) for (int i = 0; i < Math.min(saved.size(), editor.getSize()); i++)
@@ -209,7 +209,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
             return true;
         }
         String kit = args.length == 0 ? "member" : args[0].toLowerCase(Locale.ROOT);
-        if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: member, vip, elite, god, prime, pig, pig+. Owner: /kit edit <rank>"); return true; }
+        if (!RANK_KITS.contains(kit)) { msg(sender, "&eKits: member, vip, elite, god, prime, pig, pig+, media, media+. Owner: /kit edit <rank>"); return true; }
         if (!p.hasPermission("munchysmp.kit." + kit) && !p.hasPermission("munchysmp.owner") && !p.isOp()) {
             msg(p, "&cYou need the " + kit.toUpperCase(Locale.ROOT) + " rank to claim this kit."); return true;
         }
