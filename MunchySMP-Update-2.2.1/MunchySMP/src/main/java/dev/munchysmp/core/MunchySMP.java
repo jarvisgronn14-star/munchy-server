@@ -38,6 +38,7 @@ public final class MunchySMP extends JavaPlugin {
         register("home", homes);
         register("delhome", homes);
         register("rtp", new RandomTeleportCommand(this));
+        register("settings", new SettingsCommand(this));
         OrdersCommand orders = new OrdersCommand(this);
         register("orders", orders);
         getServer().getPluginManager().registerEvents(orders, this);
