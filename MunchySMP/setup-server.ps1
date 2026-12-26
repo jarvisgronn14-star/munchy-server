@@ -19,9 +19,9 @@ if (Get-Command mvn -ErrorAction SilentlyContinue) {
   try { mvn -B clean package; if ($LASTEXITCODE -ne 0) { throw 'Maven build failed.' } }
   finally { Pop-Location }
   New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'plugins') | Out-Null
-  Copy-Item (Join-Path $PSScriptRoot 'target/munchysmp-core-1.0.0.jar') (Join-Path $PSScriptRoot 'plugins/') -Force
+  Copy-Item (Join-Path $PSScriptRoot 'target/munchysmp-core-2.0.0.jar') (Join-Path $PSScriptRoot 'plugins/') -Force
   Write-Host 'MunchySMP plugin installed.' -ForegroundColor Green
 } else {
-  Write-Warning 'Maven is not installed, so the plugin was not built. Build it with GitHub Actions or install Maven 3.9+ and run: mvn clean package. Then copy target/munchysmp-core-1.0.0.jar into plugins/.'
+  Write-Warning 'Maven is not installed, so the plugin was not built. Build it with GitHub Actions or install Maven 3.9+ and run: mvn clean package. Then copy target/munchysmp-core-2.0.0.jar into plugins/.'
 }
 Write-Host 'Setup download complete. Read README-FIRST.txt before starting.' -ForegroundColor Green

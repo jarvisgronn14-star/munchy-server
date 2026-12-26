@@ -55,3 +55,19 @@ rtp:
 crates:
   # Crate rewards are currently configured in CrateCommand.java.
   enabled: true
+
+# Shop buy prices are separate from /worth sell prices.
+shop:
+  buy:
+    cooked_beef: 100
+    golden_carrot: 150
+    hopper: 5000
+    diamond_sword: 15000
+    obsidian: 500
+    bamboo: 25
+    kelp: 20
+
+# Shard drops are intentionally uncommon and configurable.
+shards:
+  drop-chance: 0.025
+  max-drop: 2

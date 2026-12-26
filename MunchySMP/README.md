@@ -1,68 +1,42 @@
-# MunchySMP Core
+# MunchySMP Core — Upgrade Project
 
-A GitHub-ready Paper plugin foundation for **MunchySMP**, a Java + Bedrock semi-anarchy survival server.
-
-## Included commands
-
-| Command | Purpose |
-|---|---|
-| `/worth <item>` | Check an item's configured sell value |
-| `/worth hand` | Value the held stack |
-| `/worth inventory` | Total value of priced items in storage inventory |
-| `/sell hand` / `/sell all` | Sell priced items |
-| `/bal` | Check your balance |
-| `/pay <player> <amount>` | Pay an online player |
-| `/ah` | Browse active auction listings |
-| `/ah sell <price>` | List the held stack |
-| `/ah buy <id>` | Buy a listing |
-| `/ah cancel <id>` | Cancel your own listing |
-| `/bounty set <player> <amount>` | Place/increase an online player's bounty |
-| `/bounty list` | View the top active bounties |
-| `/sethome [name]` | Save a home |
-| `/home [name]` | Teleport to a saved home |
-| `/delhome [name]` | Delete a home |
-| `/rtp` | Find a random safe spot in the current world |
-| `/crate keys` | Count Munchy crate keys |
-| `/crate open` | Open a key for a random reward |
-| `/munchysmp reload` | Reload config |
-| `/munchysmp setworth <item> <price>` | Change an item worth price |
-
-## Requirements
-
-- Paper server for Minecraft 1.21.11.
-- Java 21.
-- Maven 3.9+ to build from source.
-- For Bedrock players, install and configure Geyser and Floodgate separately.
+Paper plugin source for MunchySMP. Requires Java 21 and Paper 1.21.x (Maven API target 1.21.11).
 
 ## Build
 
-```bash
-mvn clean package
-```
+- Keep `.github/workflows/build.yml` at repository root and the `MunchySMP/` folder beside it. GitHub Actions builds with Java 21 and uploads the plugin JAR.
+- Local: run `mvn clean package` inside `MunchySMP/`.
+- Stop the server and back up the world and `plugins/MunchySMP/` before replacing the JAR.
 
-The plugin JAR is written to `target/munchysmp-core-1.0.0.jar`. Put it in the server's `plugins` directory and restart.
+## Core features
 
-GitHub Actions is configured to build the project on pushes and pull requests.
+Existing economy, balances, payments, worth, selling, auction house, bounties, homes, RTP, crates and admin configuration remain in the project.
 
-## Farming META
+## Implemented in this update
 
-Prices are per item and configured in `src/main/resources/config.yml` (copied to `plugins/MunchySMP/config.yml` on first run). Bamboo, kelp, dried kelp, sugar cane, cactus and other crops are included as starter prices. Tune prices after measuring real farm output and server money supply.
+- Purple `/shop` categories with configured buy prices.
+- `/sharddrill`: 3x3 custom drill with 2,500 custom uses; skips containers and spawners.
+- `/shards` balance, admin `/shards give`, and configurable random shard drops from survival block mining.
+- Persistent `/setrank`, `/delrank`, `/rank` staff ranks (Owner, Admin, Moderator, Helper, Default).
+- `/staffmode`, `/vanish`, `/freeze`, `/unfreeze`, `/staffchat`, `/invsee`, `/enderchest`.
+- `/sus` review list and teleport/review/clear actions.
+- `/ban`, `/tempban`, `/kick`, `/mute`, `/tempmute`, `/unban`, `/unmute`, `/warn`, `/history`; timed bans use the server name ban list and mutes are enforced by chat interception with persisted expiry.
+- `/kit starter`, `/kit farmer`, `/kit pvp` with persisted cooldowns. PvP kit requires `munchysmp.kit.pvp`.
+- `/leaderboard` for money, shards, kills and playtime.
+- `/playershop create <price>`, `/playershop list`, `/playershop buy <id>`, `/playershop remove <id>`: persistent player market listings.
+- `/spawner give <player> <mob> <amount>` for staff; custom spawners can stack to 10x by right-clicking a matching placed spawner with another matching spawner. Spawn output is multiplied up to 10x.
+- Manual `/afk`, `/spawn`, scoreboard, hourly Common Crate key.
 
-## Data files
+## External protection required
 
-The plugin creates:
-- `balances.yml` — player balances.
-- `auction.yml` — active auction listings.
-- `bounties.yml` — active bounties.
-- `homes.yml` — saved player homes.
-- `config.yml` — settings and item prices.
+A production anti-cheat and anti-xray are not fully implemented by this plugin. Install a maintained Paper anti-cheat (e.g. GrimAC) and enable Paper's built-in anti-xray; see `ANTICHEAT-SETUP.md`. The `/sus` list is review-only and must not be treated as proof of cheating.
 
-Back up the whole `plugins/MunchySMP/` folder before updating.
+## Testing status
 
-## Important scope notes
+This source update has not been compiled or tested against your live server. Build it with GitHub Actions first, check the Actions log, and test on a backup/test server before installing on the live world. Verify all plugin commands against your exact Paper version.
 
-This is a growing original server plugin, not a full clone of DonutSMP. This build adds basic auction listings, bounties, homes, random teleport and a simple command-driven crate reward system. It does **not** yet include claims, teams, full GUI menus, custom spawners, stacked mobs, custom enchants, kits/ranks, quests, anti-cheat, cross-server databases, or a production-ready moderation suite.
 
-The crate implementation is a deliberately simple starter. Staff can issue custom keys with `/crate give <online-player>`. Test all features on a private server before public launch.
+## Player market GUI and Paper anti-xray (2.1.1)
 
-The source has not been compiled or tested against a live server in this environment. Build with Maven and test on a staging server before deploying.
+- `/playershop` or `/playershop gui` opens the purple player-market GUI. Click a listing to buy it. `/playershop create <price>` lists the item in your hand; `/playershop remove <id>` returns your listing. The GUI displays up to 45 listings at once.
+- Paper anti-xray settings are supplied in the ZIP at `server-config/paper-world-defaults.yml`. Follow `ANTICHEAT-SETUP.md` to merge them into the server-generated `config/paper-world-defaults.yml`; the plugin JAR cannot apply Paper server settings itself.

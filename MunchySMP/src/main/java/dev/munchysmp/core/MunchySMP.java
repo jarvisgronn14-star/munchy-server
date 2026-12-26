@@ -30,6 +30,12 @@ public final class MunchySMP extends JavaPlugin {
         register("delhome", homes);
         register("rtp", new RandomTeleportCommand(this));
         register("crate", new CrateCommand(this));
+        FeatureManager features = new FeatureManager(this);
+        GameplaySystems gameplay = new GameplaySystems(this);
+        for (String command : new String[]{"shards", "kit", "leaderboard", "playershop", "spawner"}) register(command, gameplay);
+        for (String command : new String[]{"setrank", "delrank", "rank", "staffmode", "vanish", "freeze", "unfreeze", "sus", "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history", "staffchat", "invsee", "enderchest", "shop", "sharddrill", "afk", "spawn"}) {
+            register(command, features);
+        }
 
         getLogger().info("MunchySMP Core enabled.");
     }

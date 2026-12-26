@@ -14,7 +14,7 @@ echo "Downloaded Paper build ${BUILD_ID}."
 if command -v mvn >/dev/null 2>&1; then
   mvn -B clean package
   mkdir -p plugins
-  cp target/munchysmp-core-1.0.0.jar plugins/
+  cp target/munchysmp-core-2.0.0.jar plugins/
 else
   echo 'Maven not installed: build plugin with GitHub Actions or install Maven 3.9+ and run mvn clean package.'
 fi
