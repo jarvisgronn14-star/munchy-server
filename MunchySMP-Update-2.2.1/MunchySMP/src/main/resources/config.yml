@@ -1,6 +1,8 @@
 # MunchySMP Core settings
 settings:
   currency-symbol: "$"
+tab:
+  java-ip: "munchysmp.falixsrv.me"
   starting-balance: 0.0
   minimum-pay: 1.0
 
