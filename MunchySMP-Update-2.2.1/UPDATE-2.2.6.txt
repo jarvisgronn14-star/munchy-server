@@ -1,0 +1,15 @@
+MunchySMP 2.2.6
+
+Shop improvements
+- Re-centred the category icons on the main /shop menu.
+- Reworked category pages into a centred item grid.
+- Added purchase quantity controls: 1, 10, 64, and a custom chat-entered amount (1-2304).
+- Shows selected quantity and total price on shop items.
+- Supports bulk purchases for normal items, crate keys, and shard-shop products, with refunds for inventory overflow.
+
+Building blocks
+- Added /blocks as a shortcut to the Blocks category in /shop.
+- Replaced the Coming Soon placeholder with a building catalogue including glass, concrete, terracotta, stone variants, quartz, wood, lighting, and decorative blocks.
+- Blocks are priced from $200 to $2,000 per item.
+
+The update keeps the existing shop categories and prior MunchySMP features.
