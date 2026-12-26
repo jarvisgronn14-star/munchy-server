@@ -94,7 +94,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             try { long expiry = muteSection.getLong(key); if (expiry > System.currentTimeMillis()) mutedUntil.put(UUID.fromString(key), expiry); } catch (IllegalArgumentException ignored) { }
         }
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player online : Bukkit.getOnlinePlayers()) { grantHourlyKey(online); updateScoreboard(online); updateTab(online); rewardAfkArea(online); } }, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player online : Bukkit.getOnlinePlayers()) { grantHourlyKey(online); updateScoreboard(online); updateTab(online); rewardAfkArea(online); removeBundles(online); } }, 20L, 20L);
     }
 
     private YamlConfiguration load(File f) {
@@ -280,10 +280,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
         String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
         objective.getScore("§aMoney: §a"+plugin.money(plugin.economy().balance(p))).setScore(12);
         objective.getScore("§dShards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
-        objective.getScore("§cKills: §c"+MunchySMP.compactNumber(kills)).setScore(10);
-        objective.getScore("§6Deaths: §6"+MunchySMP.compactNumber(deaths)).setScore(9);
+        objective.getScore("§cKills: §c"+Integer.toString(kills)).setScore(10);
+        objective.getScore("§6Deaths: §6"+Integer.toString(deaths)).setScore(9);
         objective.getScore("§ePlaytime: §e"+playtime).setScore(8);
-        objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(7);
+        
         p.setScoreboard(board);
     }
 
@@ -329,33 +329,48 @@ public final class FeatureManager implements CommandExecutor, Listener {
         p.sendMessage("§dAFK mode " + (afk.contains(p.getUniqueId()) ? "§aenabled" : "§cdisabled")); updateScoreboard(p); return true;
     }
 
+    private long afkRate(Player p) {
+        String rank = ranks.getOrDefault(p.getUniqueId(), "default").toLowerCase(Locale.ROOT);
+        return switch (rank) {
+            case "owner", "dev", "pig+", "media+" -> 4L;
+            case "pig", "helper", "srhelper", "mod", "srmod", "admin", "sradmin" -> 3L;
+            case "vip", "elite", "prime", "media" -> 2L;
+            default -> 1L;
+        };
+    }
+
     private void rewardAfkArea(Player p) {
         String id = p.getUniqueId().toString();
-        if (!plugin.getConfig().getBoolean("afk-area.enabled", false) || !plugin.getConfig().contains("afk-area.pos1.world") || !plugin.getConfig().contains("afk-area.pos2.world")) {
+        if (!afk.contains(p.getUniqueId()) || p.isDead() || p.getGameMode() != GameMode.SURVIVAL) {
             resetAfkTimer(id);
             return;
         }
-        Location a = readAfkCorner("pos1"), b = readAfkCorner("pos2"), l = p.getLocation();
-        if (a == null || b == null || !Objects.equals(a.getWorld(), b.getWorld()) || !Objects.equals(a.getWorld(), l.getWorld())) {
-            resetAfkTimer(id);
-            return;
-        }
-        boolean inside = l.getX() >= Math.min(a.getX(), b.getX()) && l.getX() <= Math.max(a.getX(), b.getX()) + 1
-                && l.getY() >= Math.min(a.getY(), b.getY()) && l.getY() <= Math.max(a.getY(), b.getY()) + 1
-                && l.getZ() >= Math.min(a.getZ(), b.getZ()) && l.getZ() <= Math.max(a.getZ(), b.getZ()) + 1;
-        if (!inside || p.isDead() || p.getGameMode() != GameMode.SURVIVAL) { resetAfkTimer(id); return; }
-        long now = System.currentTimeMillis(), interval = Math.max(60, plugin.getConfig().getLong("afk-area.interval-seconds", 300)) * 1000L;
+        long now = System.currentTimeMillis();
         if (!afkShardData.contains(id)) { afkShardData.set(id, now); save(afkShardData, afkShardFile); return; }
         long last = afkShardData.getLong(id);
-        if (now - last < interval) return;
-        long amount = Math.max(1, plugin.getConfig().getLong("afk-area.shards", 1));
-        // Reload the shared shard file before writing. GameplaySystems also updates
-        // shards.yml, so saving this manager's startup snapshot could overwrite newer balances.
+        if (now - last < 60_000L) return;
+        long amount = afkRate(p);
         YamlConfiguration latestShards = YamlConfiguration.loadConfiguration(shardFile);
-        latestShards.set(id, latestShards.getLong(id, 0) + amount);
+        long balance = latestShards.getLong(id, 0L);
+        latestShards.set(id, balance + amount);
         save(latestShards, shardFile);
         afkShardData.set(id, now); save(afkShardData, afkShardFile);
-        p.sendMessage(plugin.message("&dYou earned " + MunchySMP.compactNumber(amount) + " AFK shards! Total: " + MunchySMP.compactNumber(latestShards.getLong(id))));
+        p.sendMessage(plugin.message("&dYou earned " + amount + " AFK shards! Total: " + MunchySMP.compactNumber(balance + amount)));
+    }
+
+    private void removeBundles(Player player) {
+        for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack != null && stack.getType() == Material.BUNDLE) {
+                player.getInventory().setItem(slot, null);
+                player.sendMessage(plugin.message("&cBundles are disabled and have been removed."));
+            }
+        }
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (offhand.getType() == Material.BUNDLE) {
+            player.getInventory().setItemInOffHand(null);
+            player.sendMessage(plugin.message("&cBundles are disabled and have been removed."));
+        }
     }
 
     private void resetAfkTimer(String id) {
@@ -447,7 +462,20 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 }
                 if(args.length!=1){sender.sendMessage("§e/ipcheck <player>");return true;}
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String id=target.getUniqueId().toString();
-                sender.sendMessage("§dLast recorded IP for §f"+target.getName()+"§d: §f"+connectionLog.getString(id+".ip","No IP record"));
+                String ip = connectionLog.getString(id+".ip","No IP record");
+                sender.sendMessage("§dLast recorded IP for §f"+target.getName()+"§d: §f"+ip);
+                if (!ip.equals("No IP record") && !ip.equalsIgnoreCase("Unavailable")) {
+                    sender.sendMessage("§dOther accounts recorded on this IP:");
+                    int matches = 0;
+                    for (String otherId : connectionLog.getKeys(false)) {
+                        if (otherId.equals(id) || !ip.equals(connectionLog.getString(otherId + ".ip", ""))) continue;
+                        String otherName = connectionLog.getString(otherId + ".name", "Unknown");
+                        sender.sendMessage("§7- §f" + otherName + (Bukkit.getPlayer(UUID.fromString(otherId)) != null ? " §a(online)" : " §8(offline)"));
+                        matches++;
+                    }
+                    if (matches == 0) sender.sendMessage("§7No other recorded accounts on this IP.");
+                }
+                sender.sendMessage("§8Only accounts previously seen by this server can be listed.");
                 return true;
             }
             case "ipban" -> {
