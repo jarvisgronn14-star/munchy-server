@@ -1,0 +1,40 @@
+# MunchySMP Paper anti-xray defaults.
+# Merge this `anticheat.anti-xray` section into the existing
+# config/paper-world-defaults.yml on your Paper server.
+anticheat:
+  anti-xray:
+    enabled: true
+    engine-mode: 2
+    max-block-height: 64
+    update-radius: 2
+    lava-obscures: false
+    use-permission: false
+    # Ores and valuable blocks hidden from x-ray clients.
+    hidden-blocks:
+      - copper_ore
+      - deepslate_copper_ore
+      - coal_ore
+      - deepslate_coal_ore
+      - iron_ore
+      - deepslate_iron_ore
+      - gold_ore
+      - deepslate_gold_ore
+      - redstone_ore
+      - deepslate_redstone_ore
+      - lapis_ore
+      - deepslate_lapis_ore
+      - diamond_ore
+      - deepslate_diamond_ore
+      - emerald_ore
+      - deepslate_emerald_ore
+      - ancient_debris
+    # Replacement blocks used by engine mode 2 to disguise hidden blocks.
+    replacement-blocks:
+      - stone
+      - deepslate
+      - andesite
+      - diorite
+      - granite
+      - tuff
+      - calcite
+      - gravel

@@ -1,0 +1,25 @@
+MunchySMP 2.1.9 - combined crates, economy, sell and stats update
+
+Based on the 2.1.8 source project.
+
+Included:
+- Registered the existing owner-only /eco give command correctly; /shards give remains owner-only.
+- Added /crates (also /crate) with account-held Common, Gold, Mythic and Amethyst keys.
+- Shard-shop key purchases and hourly Common keys now credit account balances, not tripwire-hook items.
+- Existing legacy crate key items are converted into account keys when the player joins.
+- Crates preview rewards and let the player choose one item, then confirm. One key is consumed only after a successful claim.
+- Common crate: the eight shop diamond armour/tools with the shop enchantments.
+- Gold crate: Cow Spawner and Pig Spawner (one selectable reward each).
+- Mythic crate: max-enchanted Netherite Crystal PvP gear (helmet, chestplate, leggings, boots, sword, pickaxe and axe).
+- Amethyst crate: Silk Touch shard pickaxe, Fortune III shard pickaxe, 3x3 shard shovel and tree-chopping shard axe, each with 2,500 custom uses.
+- Removed both shard pickaxes from the Shards Shop while their mining behavior remains under review.
+- Added /multipliers with four permanent categories and the agreed 21 levels from 1.0x to 3.0x. Progress records base-value sales so multipliers do not snowball.
+- /sell now accepts full stacks by shift-clicking from the player's inventory into the deposit GUI; existing review/confirm and item-return behavior is retained.
+- Added /stats; /bal remains available.
+- Scoreboard now shows money, shards, kills, deaths, playtime, online count and AFK status; KDR removed.
+- Added /spawn addshulker for staff: hold a filled shulker box and run the command to mark it as a reward box. Right-click previews its contents; choose and confirm one reward. The chosen stack is removed from the box only after successful claim.
+
+Important:
+- This ZIP has not been compiled or gameplay-tested in this environment. GitHub Actions must build it before the JAR is installed.
+- Keep the current server JAR until GitHub Actions is green.
+- The shard pickaxes remain absent from /shop. Do not test them on the live server until their behavior is separately verified.

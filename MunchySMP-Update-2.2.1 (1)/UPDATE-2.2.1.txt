@@ -1,0 +1,14 @@
+MunchySMP 2.2.1
+
+Based on the supplied 2.2.0 source.
+
+Changes:
+- /worth includes the full item catalogue and sorts globally by sell price, highest first, before pagination.
+- Existing installations receive the approved worth values on startup: fallback $2, bamboo $20, bamboo block $190, kelp $10, dried kelp $15, dried kelp block $185. Other custom worth values are preserved.
+- Owner-only /eco take <amount> removes money from the owner's own balance.
+- Owner-only /eco take <player> <amount> removes money from a known player's balance.
+- /eco remove is an alias for /eco take.
+- /eco give <amount> remains available; /eco give <player> <amount> is also supported.
+- Withdrawals cannot take a balance below zero.
+
+Build with the included GitHub Actions workflow. Install the compiled JAR, not this source ZIP.
