@@ -1,0 +1,7 @@
+MunchySMP Update 2.1.12
+
+FIX: Worth prices now migrate into an existing server config on startup. The approved prices are enforced: fallback $2.00, bamboo $20.00, bamboo block $190.00, kelp $10.00, dried kelp $15.00, dried kelp block $185.00. Other custom worth prices are preserved.
+
+FIX: /worth rebuilds the full item catalogue and sorts all items globally by sell price, highest to lowest, before splitting it into pages. Equal prices are sorted alphabetically.
+
+IMPORTANT: Replace the old MunchySMP plugin JAR with the newly built 2.1.12 JAR. Do not leave two MunchySMP JARs in the plugins folder. Back up the server first.
