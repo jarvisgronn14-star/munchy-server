@@ -143,6 +143,40 @@ public final class MunchySMP extends JavaPlugin {
             getConfig().set("worth." + parts[0].toLowerCase(java.util.Locale.ROOT),
                     Double.parseDouble(parts[1]));
         }
+        // Apply equivalent prices to every colour variant, not only white.
+        String[] colours = {"WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME",
+                "PINK", "GRAY", "LIGHT_GRAY", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN",
+                "RED", "BLACK"};
+        for (String colour : colours) {
+            getConfig().set("worth." + colour.toLowerCase(java.util.Locale.ROOT) + "_wool", 5.00);
+            getConfig().set("worth." + colour.toLowerCase(java.util.Locale.ROOT) + "_carpet", 2.00);
+            getConfig().set("worth." + colour.toLowerCase(java.util.Locale.ROOT) + "_concrete", 5.00);
+            getConfig().set("worth." + colour.toLowerCase(java.util.Locale.ROOT) + "_concrete_powder", 3.00);
+            getConfig().set("worth." + colour.toLowerCase(java.util.Locale.ROOT) + "_terracotta", 5.00);
+        }
+        // Equivalent basic wood forms share prices across the wood families.
+        String[] woods = {"OAK", "SPRUCE", "BIRCH", "JUNGLE", "ACACIA", "DARK_OAK",
+                "MANGROVE", "CHERRY"};
+        for (String wood : woods) {
+            String key = wood.toLowerCase(java.util.Locale.ROOT);
+            getConfig().set("worth." + key + "_log", 5.00);
+            getConfig().set("worth.stripped_" + key + "_log", 5.00);
+            getConfig().set("worth." + key + "_wood", 10.00);
+            getConfig().set("worth.stripped_" + key + "_wood", 10.00);
+            getConfig().set("worth." + key + "_planks", 2.00);
+            getConfig().set("worth." + key + "_slab", 1.00);
+            getConfig().set("worth." + key + "_stairs", 2.00);
+            getConfig().set("worth." + key + "_fence", 3.00);
+            getConfig().set("worth." + key + "_fence_gate", 3.00);
+            getConfig().set("worth." + key + "_door", 4.00);
+            getConfig().set("worth." + key + "_trapdoor", 4.00);
+            getConfig().set("worth." + key + "_button", 1.00);
+            getConfig().set("worth." + key + "_pressure_plate", 2.00);
+            getConfig().set("worth." + key + "_sign", 3.00);
+            getConfig().set("worth." + key + "_hanging_sign", 5.00);
+            getConfig().set("worth." + key + "_leaves", 2.00);
+            getConfig().set("worth." + key + "_sapling", 3.00);
+        }
         saveConfig();
     }
 
