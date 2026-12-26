@@ -246,7 +246,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         List<OfflinePlayer> players = new ArrayList<>(Arrays.asList(Bukkit.getOfflinePlayers()));
         players.sort((a, b) -> Long.compare(metric(b, type), metric(a, type)));
         msg(sender, "&5&lMUNCHYSMP " + type.toUpperCase(Locale.ROOT) + " LEADERBOARD");
-        int shown = 0; for (OfflinePlayer op : players) { long value = metric(op, type); if (value <= 0 && shown >= 3) continue; msg(sender, "&d#" + (++shown) + " &f" + (op.getName() == null ? op.getUniqueId().toString().substring(0, 8) : op.getName()) + " &7- &f" + (type.equals("money") ? plugin.money(value) : type.equals("playtime") ? (value / 1200) + " minutes" : value)); if (shown == 10) break; }
+        int shown = 0; for (OfflinePlayer op : players) { long value = metric(op, type); if (value <= 0 && shown >= 3) continue; msg(sender, "&d#" + (++shown) + " &f" + (op.getName() == null ? op.getUniqueId().toString().substring(0, 8) : op.getName()) + " &7- &f" + (type.equals("money") ? plugin.money(value) : type.equals("playtime") ? (value / 1200) + " minutes" : MunchySMP.compactNumber(value))); if (shown == 10) break; }
         if (shown == 0) msg(sender, "&7No leaderboard data yet."); return true;
     }
     private long metric(OfflinePlayer p, String type) { return switch (type) { case "money" -> (long) (plugin.economy().balance(p) * 100); case "shards" -> shardBalance(p.getUniqueId()); case "kills" -> p.getStatistic(Statistic.PLAYER_KILLS); default -> p.getStatistic(Statistic.PLAY_ONE_MINUTE); }; }
