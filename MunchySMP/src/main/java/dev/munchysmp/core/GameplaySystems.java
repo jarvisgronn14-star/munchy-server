@@ -72,9 +72,17 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         switch (cmd) {
             case "shards" -> {
                 if (args.length == 0) { if (!(sender instanceof Player p)) return true; msg(sender, "&dYour shards: &f" + shardBalance(p.getUniqueId())); return true; }
-                if (!admin(sender) || args.length != 3 || !args[0].equalsIgnoreCase("give")) { msg(sender, "&e/shards [give <player> <amount>]"); return true; }
-                Player target = Bukkit.getPlayerExact(args[1]); long amount = parseLong(args[2]); if (target == null || amount <= 0) { msg(sender, "&cPlayer must be online and amount positive."); return true; }
-                setShards(target.getUniqueId(), shardBalance(target.getUniqueId()) + amount); msg(sender, "&aGave " + amount + " shards to " + target.getName()); msg(target, "&aYou received " + amount + " shards."); return true;
+                if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player p)) { msg(sender, "&cOnly the server owner can use shard testing commands."); return true; }
+                if (args.length != 2 || !args[0].equalsIgnoreCase("give")) { msg(sender, "&e/shards give <amount> (adds shards to your own balance)"); return true; }
+                long amount = parseLong(args[1]); if (amount <= 0) { msg(sender, "&cEnter a positive shard amount."); return true; }
+                setShards(p.getUniqueId(), shardBalance(p.getUniqueId()) + amount); msg(p, "&aAdded " + amount + " shards to your balance. New balance: &f" + shardBalance(p.getUniqueId())); return true;
+            }
+            case "eco" -> {
+                if (!sender.hasPermission("munchysmp.owner") || !(sender instanceof Player p)) { msg(sender, "&cOnly the server owner can use economy testing commands."); return true; }
+                if (args.length != 2 || !args[0].equalsIgnoreCase("give")) { msg(sender, "&e/eco give <amount> (adds money to your own balance)"); return true; }
+                double amount; try { amount = Double.parseDouble(args[1]); } catch (NumberFormatException ex) { amount = -1; }
+                if (!Double.isFinite(amount) || amount <= 0) { msg(sender, "&cEnter a positive amount."); return true; }
+                plugin.economy().deposit(p, amount); msg(p, "&aAdded " + plugin.money(amount) + " to your balance. New balance: &f" + plugin.money(plugin.economy().balance(p))); return true;
             }
             case "kit" -> { return giveKit(sender, args); }
             case "leaderboard", "lb" -> { return leaderboard(sender, args); }
@@ -226,9 +234,16 @@ public final class GameplaySystems implements CommandExecutor, Listener {
         event.getPlayer().sendMessage("§aSpawner upgraded to §e" + count + "x§a.");
     }
 
-    @EventHandler public void onStackedSpawnerSpawn(SpawnerSpawnEvent event) {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onStackedSpawnerSpawn(SpawnerSpawnEvent event) {
         CreatureSpawner spawner = event.getSpawner();
         if (spawner == null) return;
+        // Automated shop spawners never spawn entities: they only generate stored drops.
+        if (spawner.getPersistentDataContainer().has(spawnerType, PersistentDataType.STRING)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.isCancelled()) return;
         int stack = spawner.getPersistentDataContainer().getOrDefault(spawnerCount, PersistentDataType.INTEGER, 1);
         if (stack <= 1) return;
         EntityType type = spawner.getSpawnedType();

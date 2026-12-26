@@ -2,30 +2,172 @@ package dev.munchysmp.core;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+
 import java.util.*;
 
-public final class SellCommand implements CommandExecutor, Listener {
-    private static final String TITLE="§5§lSell Items";
+/** Deposit items, review the total, then explicitly confirm a sale. */
+public final class SellCommand implements org.bukkit.command.CommandExecutor, Listener {
     private final MunchySMP plugin;
-    private final Map<UUID,Map<Integer,Integer>> slotMap=new HashMap<>();
-    public SellCommand(MunchySMP plugin){this.plugin=plugin;}
-    private ItemStack button(Material m,String name,String... lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(MunchySMP.color(name));meta.setLore(Arrays.stream(lore).map(MunchySMP::color).toList());i.setItemMeta(meta);return i;}
-    private void open(Player p){Inventory inv=Bukkit.createInventory(null,54,TITLE);ItemStack[] contents=p.getInventory().getStorageContents();int slot=0;double total=0;int count=0;Map<Integer,Integer> mapping=new HashMap<>();
-        for(int source=0;source<contents.length;source++){ItemStack stack=contents[source];if(stack==null||stack.getType().isAir()||plugin.worth(stack.getType())<0)continue;if(slot>=45)break;mapping.put(slot,source);ItemStack display=stack.clone();ItemMeta meta=display.getItemMeta();List<String> lore=meta.hasLore()?new ArrayList<>(meta.getLore()):new ArrayList<>();lore.add("§aWorth: "+plugin.money(plugin.worth(stack.getType())*stack.getAmount()));lore.add("§eClick to sell this stack");meta.setLore(lore);display.setItemMeta(meta);inv.setItem(slot++,display);total+=plugin.worth(stack.getType())*stack.getAmount();count+=stack.getAmount();}
-        inv.setItem(49,button(Material.EMERALD,"&a&lSell All Priced Items","&7Items: "+count,"&7Total: &a"+plugin.money(total),"&eClick to sell everything shown"));
-        inv.setItem(45,button(Material.BARRIER,"&cClose"));inv.setItem(53,button(Material.PAPER,"&dSell Menu","&7Click an item to sell its stack."));slotMap.put(p.getUniqueId(),mapping);p.openInventory(inv);}
-    @EventHandler public void click(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p)||!TITLE.equals(e.getView().getTitle()))return;e.setCancelled(true);int slot=e.getRawSlot();if(slot<0||slot>=54)return;if(slot==45){p.closeInventory();return;}if(slot==49){sellAll(p);open(p);return;}if(slot>=45)return;ItemStack shown=e.getCurrentItem();if(shown==null||shown.getType().isAir())return;
-        // Match the displayed stack against the player's current storage inventory before removing it.
-        Integer source=slotMap.getOrDefault(p.getUniqueId(),Collections.emptyMap()).get(slot);if(source==null)return;ItemStack actual=p.getInventory().getItem(source);if(actual!=null&&actual.getType()==shown.getType()&&actual.getAmount()==shown.getAmount()&&plugin.worth(actual.getType())>=0){int amount=actual.getAmount();double value=plugin.worth(actual.getType())*amount;Material type=actual.getType();p.getInventory().setItem(source,null);plugin.economy().deposit(p,value);p.sendMessage(plugin.message("&aSold "+amount+"x "+WorthCommand.pretty(type)+" for &e"+plugin.money(value)+"&a."));open(p);}
+    private final Map<UUID, Inventory> sessions = new HashMap<>();
+    private final Set<UUID> transitioning = new HashSet<>();
+
+    public SellCommand(MunchySMP plugin) { this.plugin = plugin; }
+
+    private ItemStack button(Material type, String name, String... lore) {
+        ItemStack item = new ItemStack(type);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(MunchySMP.color(name));
+        meta.setLore(Arrays.stream(lore).map(MunchySMP::color).toList());
+        item.setItemMeta(meta);
+        return item;
     }
-    private void sellAll(Player p){double total=0;int count=0;ItemStack[] items=p.getInventory().getStorageContents();for(int i=0;i<items.length;i++){ItemStack stack=items[i];if(stack==null||stack.getType().isAir())continue;double worth=plugin.worth(stack.getType());if(worth<0)continue;total+=worth*stack.getAmount();count+=stack.getAmount();items[i]=null;}p.getInventory().setStorageContents(items);if(count>0){plugin.economy().deposit(p,total);p.sendMessage(plugin.message("&aSold "+count+" items for &e"+plugin.money(total)+"&a."));}else p.sendMessage(plugin.message("&cYou have no priced items to sell."));}
-    @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){if(!(sender instanceof Player p)){sender.sendMessage(plugin.message("&cPlayers only."));return true;}if(!p.hasPermission("munchysmp.sell")){p.sendMessage(plugin.message("&cYou don't have permission."));return true;}if(args.length==0){open(p);return true;}if(args[0].equalsIgnoreCase("all")){sellAll(p);return true;}if(args[0].equalsIgnoreCase("hand")){ItemStack hand=p.getInventory().getItemInMainHand();if(hand.getType().isAir()||plugin.worth(hand.getType())<0){p.sendMessage(plugin.message("&cThat item cannot be sold."));return true;}int amount=hand.getAmount();double total=plugin.worth(hand.getType())*amount;Material type=hand.getType();p.getInventory().setItemInMainHand(null);plugin.economy().deposit(p,total);p.sendMessage(plugin.message("&aSold "+amount+"x "+WorthCommand.pretty(type)+" for &e"+plugin.money(total)+"&a."));return true;}p.sendMessage(plugin.message("&eUse /sell to open the menu, /sell hand, or /sell all."));return true;}
+
+    private Inventory newDeposit(Player player) {
+        Inventory inv = Bukkit.createInventory(new SellHolder(false), 54, "§5§lSell - Deposit Items");
+        inv.setItem(45, button(Material.BARRIER, "&cClose", "&7Your items will be returned."));
+        inv.setItem(49, button(Material.EMERALD, "&a&lReview Sale", "&7Check the total before selling."));
+        inv.setItem(53, button(Material.PAPER, "&dHow to Sell", "&7Place items in the top slots.", "&7Then click Review Sale."));
+        sessions.put(player.getUniqueId(), inv);
+        return inv;
+    }
+
+    private void openDeposit(Player player) {
+        Inventory inv = sessions.computeIfAbsent(player.getUniqueId(), id -> newDeposit(player));
+        if (!(inv.getHolder() instanceof SellHolder)) inv = newDeposit(player);
+        player.openInventory(inv);
+    }
+
+    private double total(Inventory inv) {
+        double value = 0;
+        for (int i = 0; i < 45; i++) {
+            ItemStack item = inv.getItem(i);
+            if (item != null && !item.getType().isAir()) {
+                double worth = plugin.worth(item.getType());
+                if (worth >= 0) value += worth * item.getAmount();
+            }
+        }
+        return value;
+    }
+
+    private int countPriced(Inventory inv) {
+        int count = 0;
+        for (int i = 0; i < 45; i++) {
+            ItemStack item = inv.getItem(i);
+            if (item != null && !item.getType().isAir() && plugin.worth(item.getType()) >= 0) count += item.getAmount();
+        }
+        return count;
+    }
+
+    private void openConfirm(Player player) {
+        Inventory deposit = sessions.get(player.getUniqueId());
+        if (deposit == null) return;
+        double value = total(deposit);
+        int count = countPriced(deposit);
+        Inventory confirm = Bukkit.createInventory(new SellHolder(true), 27, "§5§lConfirm Your Sale");
+        confirm.setItem(11, button(Material.LIME_CONCRETE, "&a&lCONFIRM SALE", "&7Sell " + count + " priced items."));
+        confirm.setItem(13, button(Material.GOLD_INGOT, "&eSale Total: &a" + plugin.money(value), "&7Only items with a sell price are sold."));
+        confirm.setItem(15, button(Material.RED_CONCRETE, "&c&lCANCEL", "&7Return to your deposit."));
+        transitioning.add(player.getUniqueId());
+        player.openInventory(confirm);
+        transitioning.remove(player.getUniqueId());
+    }
+
+    private void completeSale(Player player) {
+        Inventory deposit = sessions.remove(player.getUniqueId());
+        if (deposit == null) return;
+        double value = 0;
+        int count = 0;
+        for (int i = 0; i < 45; i++) {
+            ItemStack item = deposit.getItem(i);
+            if (item == null || item.getType().isAir()) continue;
+            double worth = plugin.worth(item.getType());
+            if (worth < 0) continue;
+            value += worth * item.getAmount();
+            count += item.getAmount();
+            deposit.setItem(i, null);
+        }
+        // Return anything without a configured sell value rather than deleting it.
+        returnContents(player, deposit);
+        if (count > 0) {
+            plugin.economy().deposit(player, value);
+            player.sendMessage(plugin.message("&aSold " + count + " items for &e" + plugin.money(value) + "&a."));
+        } else player.sendMessage(plugin.message("&cThere were no sellable items in that deposit."));
+        player.closeInventory();
+    }
+
+    private void returnContents(Player player, Inventory inv) {
+        for (int i = 0; i < 45; i++) {
+            ItemStack item = inv.getItem(i);
+            if (item == null || item.getType().isAir()) continue;
+            Map<Integer, ItemStack> overflow = player.getInventory().addItem(item.clone());
+            overflow.values().forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+            inv.setItem(i, null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void click(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || !(event.getView().getTopInventory().getHolder() instanceof SellHolder holder)) return;
+        int raw = event.getRawSlot();
+        if (holder.confirm) {
+            event.setCancelled(true);
+            if (raw == 11) completeSale(player);
+            else if (raw == 15) openDeposit(player);
+            return;
+        }
+        if (raw >= 0 && raw < 54) {
+            if (raw >= 45) {
+                event.setCancelled(true);
+                if (raw == 45) player.closeInventory();
+                if (raw == 49) openConfirm(player);
+            } else if (event.isShiftClick()) event.setCancelled(true);
+        } else if (event.isShiftClick()) event.setCancelled(true);
+    }
+
+    @EventHandler public void drag(InventoryDragEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof SellHolder holder)) return;
+        if (holder.confirm || event.getRawSlots().stream().anyMatch(slot -> slot >= 45)) event.setCancelled(true);
+    }
+
+    @EventHandler public void close(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player player) || !(event.getInventory().getHolder() instanceof SellHolder holder) || holder.confirm) return;
+        if (transitioning.contains(player.getUniqueId())) return;
+        Inventory session = sessions.remove(player.getUniqueId());
+        if (session != null) returnContents(player, session);
+    }
+
+    @EventHandler public void quit(PlayerQuitEvent event) {
+        Inventory session = sessions.remove(event.getPlayer().getUniqueId());
+        if (session != null) {
+            for (int i = 0; i < 45; i++) {
+                ItemStack item = session.getItem(i);
+                if (item != null && !item.getType().isAir()) event.getPlayer().getWorld().dropItemNaturally(event.getPlayer().getLocation(), item);
+            }
+        }
+    }
+
+    @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {
+        if (!(sender instanceof Player player)) { sender.sendMessage(plugin.message("&cPlayers only.")); return true; }
+        if (!player.hasPermission("munchysmp.sell")) { player.sendMessage(plugin.message("&cYou don't have permission.")); return true; }
+        openDeposit(player);
+        return true;
+    }
+
+    private static final class SellHolder implements InventoryHolder {
+        private final boolean confirm;
+        private SellHolder(boolean confirm) { this.confirm = confirm; }
+        @Override public Inventory getInventory() { return null; }
+    }
 }

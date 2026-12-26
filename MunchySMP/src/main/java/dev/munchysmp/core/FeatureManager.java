@@ -106,7 +106,16 @@ public final class FeatureManager implements CommandExecutor, Listener {
         p.setPlayerListName(MunchySMP.color(switch(rank.toLowerCase(Locale.ROOT)) { case "owner" -> "&4[OWNER] "; case "admin" -> "&c[ADMIN] "; case "moderator", "mod" -> "&5[MOD] "; case "helper" -> "&a[HELPER] "; default -> "&7"; }) + p.getName());
     }
 
-    @EventHandler public void onJoin(PlayerJoinEvent e) { applyRank(e.getPlayer()); grantHourlyKey(e.getPlayer()); updateScoreboard(e.getPlayer()); }
+    @EventHandler public void onJoin(PlayerJoinEvent e) {
+        Player joining = e.getPlayer();
+        applyRank(joining);
+        for (UUID hiddenId : vanished) {
+            Player hidden = Bukkit.getPlayer(hiddenId);
+            if (hidden != null && hidden != joining) joining.hidePlayer(plugin, hidden);
+        }
+        if (vanished.contains(joining.getUniqueId())) for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != joining) viewer.hidePlayer(plugin, joining);
+        grantHourlyKey(joining); updateScoreboard(joining);
+    }
     private void grantHourlyKey(Player p) {
         long hour = System.currentTimeMillis() / 3_600_000L;
         String key = p.getUniqueId().toString();
@@ -246,7 +255,27 @@ public final class FeatureManager implements CommandExecutor, Listener {
             }
             case "delrank" -> { if(!allowed(sender,"munchysmp.rank"))return true; if(args.length!=1){sender.sendMessage("§e/delrank <player>");return true;} OfflinePlayer t=Bukkit.getOfflinePlayer(args[0]); ranks.remove(t.getUniqueId());rankData.set(t.getUniqueId().toString(),null);save(rankData,rankFile);if(t.isOnline())applyRank(t.getPlayer());sender.sendMessage("§aRank reset to default.");return true; }
             case "rank" -> { if(args.length==0 && sender instanceof Player p) args=new String[]{p.getName()}; if(args.length!=1){sender.sendMessage("§e/rank <player>");return true;} OfflinePlayer t=Bukkit.getOfflinePlayer(args[0]);sender.sendMessage("§e"+t.getName()+" rank: §f"+ranks.getOrDefault(t.getUniqueId(),"default"));return true; }
-            case "staffmode" -> { if(!allowed(sender,"munchysmp.staff"))return true;if(!(sender instanceof Player p))return true;boolean on=!staffMode.getOrDefault(p.getUniqueId(),false);staffMode.put(p.getUniqueId(),on);p.sendMessage("§dStaff mode "+(on?"§aenabled":"§cdisabled"));if(on){p.getInventory().addItem(item(Material.COMPASS,"&dPlayer Teleport","&7Right-click a player to investigate"));p.getInventory().addItem(item(Material.BOOK,"&dStaff Tools","&7Use moderation commands"));p.setAllowFlight(true);p.setFlying(true);}else{p.setAllowFlight(p.getGameMode()==GameMode.CREATIVE||p.getGameMode()==GameMode.SPECTATOR);p.setFlying(false);}return true; }
+            case "staffmode" -> {
+                if(!allowed(sender,"munchysmp.staff"))return true;
+                if(!(sender instanceof Player p))return true;
+                boolean on=!staffMode.getOrDefault(p.getUniqueId(),false);
+                staffMode.put(p.getUniqueId(),on);
+                if (on) {
+                    vanished.add(p.getUniqueId());
+                    for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p) viewer.hidePlayer(plugin,p);
+                    p.getInventory().addItem(item(Material.COMPASS,"&dPlayer Teleport","&7Right-click a player to investigate"));
+                    p.getInventory().addItem(item(Material.BOOK,"&dStaff Tools","&7Use moderation commands"));
+                    p.setAllowFlight(true); p.setFlying(true);
+                    p.sendMessage("§dStaff mode §aenabled §7— you are now invisible to other players.");
+                } else {
+                    vanished.remove(p.getUniqueId());
+                    for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p) viewer.showPlayer(plugin,p);
+                    p.setAllowFlight(p.getGameMode()==GameMode.CREATIVE||p.getGameMode()==GameMode.SPECTATOR);
+                    if (!p.getAllowFlight()) p.setFlying(false);
+                    p.sendMessage("§dStaff mode §cdisabled §7— you are visible again.");
+                }
+                return true;
+            }
             case "vanish" -> { if(!allowed(sender,"munchysmp.staff"))return true;if(!(sender instanceof Player p))return true;boolean hide=vanished.add(p.getUniqueId());if(!hide)vanished.remove(p.getUniqueId());for(Player viewer:Bukkit.getOnlinePlayers())if(viewer!=p){if(hide)viewer.hidePlayer(plugin,p);else viewer.showPlayer(plugin,p);}p.sendMessage("§dVanish "+(hide?"§aenabled":"§cdisabled"));return true; }
             case "freeze" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(args.length!=1){sender.sendMessage("§e/freeze <player>");return true;}Player t=Bukkit.getPlayerExact(args[0]);if(t==null){sender.sendMessage("§cPlayer not online.");return true;}frozen.add(t.getUniqueId());t.sendMessage("§cYou have been frozen by staff. Do not disconnect.");sender.sendMessage("§aFroze "+t.getName());return true; }
             case "unfreeze" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t!=null){frozen.remove(t.getUniqueId());t.sendMessage("§aYou have been unfrozen.");}return true; }

@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.1.5
+version: 2.1.7
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -10,8 +10,8 @@ commands:
     usage: /worth [item|hand|inventory]
     aliases: [value]
   sell:
-    description: Sell items from your hand or inventory.
-    usage: /sell [hand|all]
+    description: Deposit items, review the total, and confirm a sale.
+    usage: /sell
   bal:
     description: Check your balance or another player's balance.
     usage: /bal [player]
@@ -104,8 +104,11 @@ commands:
   spawn:
     description: Teleport to server spawn.
   shards:
-    description: View shard balance or give shards.
-    usage: /shards [give <player> <amount>]
+    description: View shard balance or add test shards to your own owner balance.
+    usage: /shards [give <amount>]
+  eco:
+    description: Owner-only economy testing command.
+    usage: /eco give <amount>
   kit:
     description: Claim a kit.
     usage: /kit <starter|pvp|farmer>

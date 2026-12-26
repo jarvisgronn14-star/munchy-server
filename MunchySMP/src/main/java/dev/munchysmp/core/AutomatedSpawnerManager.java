@@ -190,6 +190,7 @@ public final class AutomatedSpawnerManager implements Listener {
         holder.inventory = inv;
         List<ItemStack> stored = contents(l);
         for (int i = 0; i < Math.min(45, stored.size()); i++) inv.setItem(i, stored.get(i));
+        inv.setItem(47, named(Material.GOLD_INGOT, "§6§lSell All Drops", "§7Sell every stored drop for money."));
         inv.setItem(49, named(Material.HOPPER, "§aCollect Available Drops", "§7Filtered items stay stored."));
         inv.setItem(51, named(Material.COMPARATOR, "§dItem Filters", "§7Choose which drops can be collected."));
         inv.setItem(53, named(Material.BARRIER, "§cClose", "§7Close this menu."));
@@ -233,7 +234,25 @@ public final class AutomatedSpawnerManager implements Listener {
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         int slot = event.getRawSlot(); Location l = holder.location;
         if (!holder.filters) {
-            if (slot == 49) {
+            if (slot == 47) {
+                List<ItemStack> stored = contents(l);
+                List<ItemStack> keep = new ArrayList<>();
+                double total = 0;
+                int count = 0;
+                for (ItemStack item : stored) {
+                    double worth = plugin.worth(item.getType());
+                    if (worth < 0) { keep.add(item); continue; }
+                    total += worth * item.getAmount();
+                    count += item.getAmount();
+                }
+                writeContents(l, keep);
+                save();
+                if (count > 0) {
+                    plugin.economy().deposit(p, total);
+                    p.sendMessage(plugin.message("&aSold " + count + " spawner drops for &e" + plugin.money(total) + "&a."));
+                } else p.sendMessage(plugin.message("&cThere are no sellable drops stored."));
+                openMain(p, l);
+            } else if (slot == 49) {
                 Set<String> filtered = filters(l); List<ItemStack> stored = contents(l); List<ItemStack> keep = new ArrayList<>();
                 for (ItemStack item : stored) {
                     if (filtered.contains(item.getType().name())) { keep.add(item); continue; }
