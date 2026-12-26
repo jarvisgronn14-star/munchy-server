@@ -193,10 +193,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§aPlaytime: §f"+playtime).setScore(8);
         objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(7);
         objective.getScore("§f§lCRATES").setScore(6);
-        objective.getScore("§fCommon: §7"+MunchySMP.compactNumber(crateKeys(p,"common"))).setScore(5);
-        objective.getScore("§6Gold: §7"+MunchySMP.compactNumber(crateKeys(p,"gold"))).setScore(4);
-        objective.getScore("§cMythic: §7"+MunchySMP.compactNumber(crateKeys(p,"mythic"))).setScore(3);
-        objective.getScore("§dAmethyst: §7"+MunchySMP.compactNumber(crateKeys(p,"amethyst"))).setScore(2);
+        objective.getScore("§f▣ Common: §7"+MunchySMP.compactNumber(crateKeys(p,"common"))).setScore(5);
+        objective.getScore("§6▣ Gold: §7"+MunchySMP.compactNumber(crateKeys(p,"gold"))).setScore(4);
+        objective.getScore("§c▣ Mythic: §7"+MunchySMP.compactNumber(crateKeys(p,"mythic"))).setScore(3);
+        objective.getScore("§d▣ Amethyst: §7"+MunchySMP.compactNumber(crateKeys(p,"amethyst"))).setScore(2);
         objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(1);
         p.setScoreboard(board);
     }
