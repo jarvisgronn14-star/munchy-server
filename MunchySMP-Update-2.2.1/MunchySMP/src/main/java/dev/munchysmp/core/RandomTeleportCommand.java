@@ -14,7 +14,22 @@ public final class RandomTeleportCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) { sender.sendMessage(plugin.message("&cPlayers only.")); return true; }
-        World world = player.getWorld();
+        String destination = args.length == 0 ? "overworld" : args[0].toLowerCase(java.util.Locale.ROOT);
+        World.Environment environment = switch (destination) {
+            case "overworld", "world" -> World.Environment.NORMAL;
+            case "nether" -> World.Environment.NETHER;
+            case "end", "the_end" -> World.Environment.THE_END;
+            default -> null;
+        };
+        if (environment == null) {
+            player.sendMessage(plugin.message("&eUsage: /rtp <overworld|nether|end>"));
+            return true;
+        }
+        World world = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == environment).findFirst().orElse(null);
+        if (world == null) {
+            player.sendMessage(plugin.message("&cThat dimension is not loaded on this server."));
+            return true;
+        }
         int radius = Math.max(100, plugin.getConfig().getInt("rtp.radius", 5000));
         int attempts = Math.max(5, plugin.getConfig().getInt("rtp.attempts", 30));
         for (int i = 0; i < attempts; i++) {
