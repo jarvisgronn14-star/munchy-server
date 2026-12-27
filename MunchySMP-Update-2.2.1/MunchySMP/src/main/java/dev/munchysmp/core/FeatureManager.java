@@ -148,9 +148,11 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "media" -> attachment.setPermission("munchysmp.kit.media", true);
             case "media+" -> { attachment.setPermission("munchysmp.kit.media", true); attachment.setPermission("munchysmp.kit.media+", true); }
         }
-        for (String permission : EDITABLE_PERMS) {
-            String key = "players." + p.getUniqueId() + "." + permission;
-            if (staffPermissions.contains(key)) attachment.setPermission("munchysmp." + permission, staffPermissions.getBoolean(key));
+        if (!rank.equals("owner") && !rank.equals("dev")) {
+            for (String permission : EDITABLE_PERMS) {
+                String key = "players." + p.getUniqueId() + "." + permission;
+                if (staffPermissions.contains(key)) attachment.setPermission("munchysmp." + permission, staffPermissions.getBoolean(key));
+            }
         }
         attachments.put(p.getUniqueId(), attachment);
         p.setDisplayName(rankPrefix(p) + p.getName());
@@ -865,7 +867,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                     "&7Status: " + (enabled ? "&aON" : "&cOFF"),
                     "&7" + state, "&eClick to toggle."));
         }
-        inv.setItem(22, item(Material.ARROW, "&eBack", "&7Return to online players."));
+        inv.setItem(49, item(Material.ARROW, "&eBack", "&7Return to online players."));
         staff.openInventory(inv);
     }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
