@@ -49,6 +49,9 @@ commands:
     description: Preview crates, choose one reward, and claim it with an account key.
     usage: /crates
     aliases: [crate]
+  keyall:
+    description: Give every online player crate keys (Owner and Dev only).
+    usage: /keyall <amount> [common|gold|mythic|amethyst]
   multipliers:
     description: View permanent sell multipliers.
     usage: /multipliers
