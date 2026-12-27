@@ -112,6 +112,14 @@ public final class AutomatedSpawnerManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
+        if (event.getBlock().getType() == Material.SPAWNER && event.getPlayer().getGameMode() == GameMode.CREATIVE) {
+            event.setDropItems(false);
+            if (event.getBlock().getState() instanceof CreatureSpawner creativeSpawner && isManaged(creativeSpawner)) {
+                data.set(path(event.getBlock().getLocation()), null);
+                save();
+            }
+            return;
+        }
         if (!(event.getBlock().getState() instanceof CreatureSpawner spawner) || !isManaged(spawner)) return;
         Location l = event.getBlock().getLocation();
         UUID owner = owner(l);
