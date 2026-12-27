@@ -147,6 +147,8 @@ commands:
     usage: /blocks
   sharddrill:
     description: Give yourself a Shard Drill.
+  afkset:
+    description: Set the AFK teleport location (Owner and Dev only).
   afk:
     description: Toggle AFK status or configure the AFK shard area.
     usage: /afk [pos1|pos2|setarea|cleararea|rate <shards> <minutes>|info]
