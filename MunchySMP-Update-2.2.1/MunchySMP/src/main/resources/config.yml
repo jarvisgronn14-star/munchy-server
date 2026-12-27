@@ -54,7 +54,9 @@ homes:
   max-homes: 3
 
 rtp:
-  radius: 5000
+  overworld-radius: 50000
+  nether-radius: 20000
+  end-radius: 20000
   attempts: 30
 
 crates:
