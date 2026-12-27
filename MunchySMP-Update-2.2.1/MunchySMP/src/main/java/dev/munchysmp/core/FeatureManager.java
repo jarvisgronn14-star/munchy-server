@@ -241,7 +241,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         String ip = plugin.getConfig().getString("tab.java-ip", "munchysmp.falixsrv.me");
         p.setPlayerListName(rankPrefix(p) + p.getName());
         p.setPlayerListHeaderFooter(
-                MunchySMP.color("&5&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
+                MunchySMP.color("&f&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
                 ""
         );
     }
