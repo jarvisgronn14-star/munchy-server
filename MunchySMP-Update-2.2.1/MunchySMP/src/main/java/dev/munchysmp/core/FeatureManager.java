@@ -593,7 +593,23 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history" -> { if(!allowed(sender,"munchysmp.mod"))return true;return punishment(sender,cmd,args); }
             case "staffchat" -> { if(!allowed(sender,"munchysmp.staff"))return true;if(args.length==0){sender.sendMessage("§e/staffchat <message>");return true;}String msg=String.join(" ",args);String line="§5[STAFF] §d"+sender.getName()+"§7: §f"+msg;for(Player p:Bukkit.getOnlinePlayers())if(p.hasPermission("munchysmp.staff")||p.isOp())p.sendMessage(line);return true; }
             case "invsee" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null){p.sendMessage("§cPlayer not online.");return true;}p.openInventory(t.getInventory());return true; }
-            case "enderchest" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null)return true;p.openInventory(t.getEnderChest());return true; }
+            case "enderchest", "ec" -> {
+                if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
+                String rank = ranks.getOrDefault(p.getUniqueId(), "default");
+                if (rank.equalsIgnoreCase("default") || rank.equalsIgnoreCase("member")) {
+                    p.sendMessage(plugin.message("&cYou need a rank above Member to use /ec."));
+                    return true;
+                }
+                if (args.length == 0) {
+                    p.openInventory(p.getEnderChest());
+                    return true;
+                }
+                if (!allowed(sender, "munchysmp.mod")) return true;
+                Player target = Bukkit.getPlayerExact(args[0]);
+                if (target == null) { p.sendMessage(plugin.message("&cPlayer not online.")); return true; }
+                p.openInventory(target.getEnderChest());
+                return true;
+            }
             case "shop" -> { if(!(sender instanceof Player p))return true;openShop(p);return true; }
             case "blocks" -> { if(!(sender instanceof Player p))return true;openCategory(p,"Blocks");return true; }
             case "tabip" -> {
