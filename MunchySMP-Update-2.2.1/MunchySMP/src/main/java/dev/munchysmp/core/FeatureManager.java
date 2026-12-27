@@ -211,21 +211,21 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private String rankPrefix(Player p) {
         String rank = ranks.getOrDefault(p.getUniqueId(), "default").toLowerCase(Locale.ROOT);
         return switch(rank) {
-            case "owner" -> MunchySMP.color("&a&l[OWNER] ");
-            case "dev" -> MunchySMP.color("&b&l[DEV] ");
-            case "sradmin" -> MunchySMP.color("&c&l[SRADMIN] ");
-            case "admin" -> MunchySMP.color("&c[ADMIN] ");
-            case "srmod" -> MunchySMP.color("&f&l[SRMOD] ");
-            case "mod" -> MunchySMP.color("&f[MOD] ");
-            case "srhelper" -> MunchySMP.color("&d&l[SRHELPER] ");
-            case "helper" -> MunchySMP.color("&d[HELPER] ");
+            case "owner" -> MunchySMP.color("&a&lOWNER ");
+            case "dev" -> MunchySMP.color("&b&lDEV ");
+            case "sradmin" -> MunchySMP.color("&c&lSRADMIN ");
+            case "admin" -> MunchySMP.color("&cADMIN ");
+            case "srmod" -> MunchySMP.color("&f&lSRMOD ");
+            case "mod" -> MunchySMP.color("&fMOD ");
+            case "srhelper" -> MunchySMP.color("&d&lSRHELPER ");
+            case "helper" -> MunchySMP.color("&dHELPER ");
             case "pig+" -> "§c§l[P§6I§eG§a+§b] ";
-            case "media+" -> MunchySMP.color("&f&l[MEDIA+] ");
-            case "pig" -> MunchySMP.color("&d[PIG] ");
-            case "media" -> MunchySMP.color("&5[MEDIA] ");
-            case "prime" -> MunchySMP.color("&9[PRIME] ");
-            case "elite" -> MunchySMP.color("&6[ELITE] ");
-            case "vip" -> MunchySMP.color("&e[VIP] ");
+            case "media+" -> MunchySMP.color("&f&lMEDIA+ ");
+            case "pig" -> MunchySMP.color("&dPIG ");
+            case "media" -> MunchySMP.color("&5MEDIA ");
+            case "prime" -> MunchySMP.color("&9PRIME ");
+            case "elite" -> MunchySMP.color("&6ELITE ");
+            case "vip" -> MunchySMP.color("&eVIP ");
             default -> "";
         };
     }
