@@ -224,7 +224,7 @@ public final class MunchySMP extends JavaPlugin {
     }
 
     public double worth(org.bukkit.Material material) {
-        if (material == null || material.isAir() || !material.isItem()) return -1.0;
+        if (material == null || material.isAir() || !material.isItem() || material == org.bukkit.Material.DRAGON_EGG) return -1.0;
         String key = "worth." + material.name().toLowerCase(java.util.Locale.ROOT);
         if (getConfig().contains(key)) return getConfig().getDouble(key, -1.0);
         return Math.max(0.0, getConfig().getDouble("worth.default-price", 0.05));
@@ -244,8 +244,9 @@ public final class MunchySMP extends JavaPlugin {
         else if (abs >= 1_000_000_000d) { scaled = amount / 1_000_000_000d; suffix = "B"; }
         else if (abs >= 1_000_000d) { scaled = amount / 1_000_000d; suffix = "M"; }
         else if (abs >= 1_000d) { scaled = amount / 1_000d; suffix = "k"; }
-        if (suffix.isEmpty()) return String.format(java.util.Locale.US, "%,.2f", amount);
-        return new java.text.DecimalFormat("0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)).format(scaled) + suffix;
+        java.text.DecimalFormatSymbols symbols = java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US);
+        if (suffix.isEmpty()) return new java.text.DecimalFormat("#,##0.##", symbols).format(amount);
+        return new java.text.DecimalFormat("0.##", symbols).format(scaled) + suffix;
     }
 
     public String money(double amount) {
