@@ -644,5 +644,83 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
     }
 
-    @EventHandler public void onDrillBreak(BlockBreakEvent e){Player p=e.getPlayer();if(e.isCancelled()||drilling.contains(p.getUniqueId()))return;ItemStack tool=p.getInventory().getItemInMainHand();if(tool.getType()!=Material.NETHERITE_PICKAXE||!tool.hasItemMeta()||!"§5Shard Drill".equals(tool.getItemMeta().getDisplayName()))return;Block origin=e.getBlock();if(origin.getType().isAir()||origin.getType().getHardness()<0)return;drilling.add(p.getUniqueId());e.setDropItems(true);int damage=1;Vector direction=p.getLocation().getDirection();boolean xAxis=Math.abs(direction.getX())>Math.abs(direction.getZ());for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){if(a==0&&b==0)continue;Block block=origin.getRelative(xAxis?a: b, xAxis?b:0, xAxis?0:a);if(block.getType().isAir()||block.getType().getHardness()<0||block.getState() instanceof org.bukkit.inventory.InventoryHolder||block.getType().name().contains("SPAWNER"))continue;BlockBreakEvent extra=new BlockBreakEvent(block,p);Bukkit.getPluginManager().callEvent(extra);if(!extra.isCancelled()){block.breakNaturally(tool);damage++;}}ItemMeta drillMeta=tool.getItemMeta();NamespacedKey drillKey=new NamespacedKey(plugin, "shard_drill_damage");int used=drillMeta.getPersistentDataContainer().getOrDefault(drillKey, PersistentDataType.INTEGER, 0)+damage; if(used>=2500){p.getInventory().setItemInMainHand(null);p.playSound(p.getLocation(),Sound.ENTITY_ITEM_BREAK,1,1);}else{drillMeta.getPersistentDataContainer().set(drillKey,PersistentDataType.INTEGER,used);drillMeta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: "+(2500-used)+"/2500", "§dMunchySMP special tool"));tool.setItemMeta(drillMeta);}p.spawnParticle(Particle.PORTAL,origin.getLocation().add(.5,.5,.5),12,.3,.3,.3,.05);drilling.remove(p.getUniqueId());}
+    private void dropDrillItems(Location location, ItemStack stack) {
+        int remaining = stack.getAmount();
+        for (org.bukkit.entity.Entity entity : location.getWorld().getNearbyEntities(location, 2.5, 2.5, 2.5)) {
+            if (!(entity instanceof org.bukkit.entity.Item item)) continue;
+            ItemStack existing = item.getItemStack();
+            if (!existing.isSimilar(stack) || existing.getAmount() >= existing.getMaxStackSize()) continue;
+            int moved = Math.min(remaining, existing.getMaxStackSize() - existing.getAmount());
+            existing.setAmount(existing.getAmount() + moved);
+            item.setItemStack(existing);
+            remaining -= moved;
+            if (remaining <= 0) return;
+        }
+        while (remaining > 0) {
+            int amount = Math.min(64, remaining);
+            ItemStack part = stack.clone();
+            part.setAmount(amount);
+            location.getWorld().dropItemNaturally(location, part);
+            remaining -= amount;
+        }
+    }
+
+    @EventHandler public void onDrillBreak(BlockBreakEvent e) {
+        Player p = e.getPlayer();
+        if (e.isCancelled() || drilling.contains(p.getUniqueId())) return;
+        ItemStack tool = p.getInventory().getItemInMainHand();
+        if (tool.getType() != Material.NETHERITE_PICKAXE || !tool.hasItemMeta()
+                || !"§5Shard Drill".equals(tool.getItemMeta().getDisplayName())) return;
+        Block origin = e.getBlock();
+        if (origin.getType().isAir() || origin.getType().getHardness() < 0) return;
+
+        drilling.add(p.getUniqueId());
+        try {
+            e.setDropItems(false);
+            Location dropAt = origin.getLocation().add(0.5, 0.5, 0.5);
+            for (ItemStack drop : origin.getDrops(tool)) {
+                if (drop != null && !drop.getType().isAir() && drop.getAmount() > 0) dropDrillItems(dropAt, drop);
+            }
+
+            int damage = 1;
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    if (x == 0 && z == 0) continue;
+                    Block block = origin.getRelative(x, 0, z);
+                    if (block.getType().isAir() || block.getType().getHardness() < 0
+                            || block.getState() instanceof InventoryHolder || block.getType().name().contains("SPAWNER")) continue;
+                    BlockBreakEvent extra = new BlockBreakEvent(block, p);
+                    Bukkit.getPluginManager().callEvent(extra);
+                    if (extra.isCancelled() || block.getType().isAir()) continue;
+                    if (extra.isDropItems()) {
+                        Location at = block.getLocation().add(0.5, 0.5, 0.5);
+                        for (ItemStack drop : block.getDrops(tool)) {
+                            if (drop != null && !drop.getType().isAir() && drop.getAmount() > 0) dropDrillItems(at, drop);
+                        }
+                    }
+                    int exp = extra.getExpToDrop();
+                    block.setType(Material.AIR, false);
+                    if (exp > 0) block.getWorld().spawn(block.getLocation().add(0.5, 0.5, 0.5),
+                            org.bukkit.entity.ExperienceOrb.class).setExperience(exp);
+                    damage++;
+                }
+            }
+
+            ItemMeta drillMeta = tool.getItemMeta();
+            NamespacedKey drillKey = new NamespacedKey(plugin, "shard_drill_damage");
+            int used = drillMeta.getPersistentDataContainer().getOrDefault(drillKey, PersistentDataType.INTEGER, 0) + damage;
+            if (used >= 2500) {
+                p.getInventory().setItemInMainHand(null);
+                p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1, 1);
+                p.sendMessage("§cYour shard drill has broken.");
+            } else {
+                drillMeta.getPersistentDataContainer().set(drillKey, PersistentDataType.INTEGER, used);
+                drillMeta.setLore(List.of("§7Mines a 3x3 area upwards", "§7Durability: " + (2500 - used) + "/2500", "§dMunchySMP special tool"));
+                tool.setItemMeta(drillMeta);
+            }
+            p.spawnParticle(Particle.PORTAL, origin.getLocation().add(.5, .5, .5), 12, .3, .3, .3, .05);
+        } finally {
+            drilling.remove(p.getUniqueId());
+        }
+    }
 }
