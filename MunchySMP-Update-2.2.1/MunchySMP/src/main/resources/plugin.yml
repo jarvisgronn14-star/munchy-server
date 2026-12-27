@@ -92,6 +92,9 @@ commands:
   staffperms:
     description: Configure permissions for each staff rank in a GUI.
     usage: /staffperms
+  remove:
+    description: Remove a player's keys for a specific crate tier.
+    usage: /remove keyall <player> <crate>
   setrank:
     description: Assign a staff or player rank.
     usage: /setrank <player> <rank>
