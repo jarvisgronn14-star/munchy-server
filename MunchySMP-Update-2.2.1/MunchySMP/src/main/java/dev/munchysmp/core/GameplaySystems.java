@@ -155,8 +155,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
                     amountText = args[2];
                 }
                 double amount;
-                try { amount = Double.parseDouble(amountText); }
-                catch (NumberFormatException ex) { amount = -1; }
+                amount = MoneyAmount.parse(amountText);
                 if (!Double.isFinite(amount) || amount <= 0) {
                     msg(owner, "&cEnter a valid positive amount.");
                     return true;
