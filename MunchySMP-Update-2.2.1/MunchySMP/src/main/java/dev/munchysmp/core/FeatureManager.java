@@ -849,7 +849,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 out.add(gear("shard_shovel",Material.NETHERITE_SHOVEL,1300,"Shard Shovel",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING},new int[]{5,3,1},"shard3x3"));
                 out.add(gear("shard_axe",Material.NETHERITE_AXE,1500,"Shard Axe",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING},new int[]{5,3,1},"treechop"));
                 add(out,"common_key",Material.WHITE_SHULKER_BOX,100,true,"Common Crate Key"); add(out,"gold_key",Material.YELLOW_SHULKER_BOX,500,true,"Gold Crate Key"); add(out,"mythic_key",Material.RED_SHULKER_BOX,1000,true,"Mythic Crate Key"); add(out,"amethyst_key",Material.PURPLE_SHULKER_BOX,1500,true,"Amethyst Crate Key");
-                spawner(out,"skeleton",EntityType.SKELETON,500); spawner(out,"cow",EntityType.COW,300); spawner(out,"pig",EntityType.PIG,300); spawner(out,"spider",EntityType.SPIDER,500); spawner(out,"creeper",EntityType.CREEPER,750); spawner(out,"blaze",EntityType.BLAZE,750); spawner(out,"iron_golem",EntityType.IRON_GOLEM,750); spawner(out,"zombie_piglin",EntityType.ZOMBIFIED_PIGLIN,1000);
+                spawner(out,"skeleton",EntityType.SKELETON,500); spawner(out,"cow",EntityType.COW,300); spawner(out,"pig",EntityType.PIG,300); spawner(out,"spider",EntityType.SPIDER,500); spawner(out,"creeper",EntityType.CREEPER,500); spawner(out,"blaze",EntityType.BLAZE,750); spawner(out,"iron_golem",EntityType.IRON_GOLEM,750); spawner(out,"zombie_piglin",EntityType.ZOMBIFIED_PIGLIN,1000);
             }
         }
         return out;
