@@ -101,6 +101,9 @@ commands:
   rank:
     description: View a player's rank.
     usage: /rank <player>
+  ftp:
+    description: Silently force teleport to a player while in staff mode.
+    usage: /ftp <player>
   staffmode:
     description: Toggle staff mode.
     aliases: [sm, sfmode]
@@ -202,6 +205,9 @@ permissions:
     default: false
   munchysmp.staff:
     description: Staff tools and staff chat.
+    default: false
+  munchysmp.forcetpa:
+    description: Force teleport to players while in staff mode.
     default: false
   munchysmp.mod:
     description: Moderation commands.
