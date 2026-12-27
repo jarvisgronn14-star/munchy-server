@@ -12,6 +12,7 @@ public final class MunchySMP extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        for (org.bukkit.World world : getServer().getWorlds()) world.setGameRule(org.bukkit.GameRule.LOCATOR_BAR, false);
         applyWorthPriceUpdates();
         economy = new EconomyManager(this);
 
@@ -58,9 +59,10 @@ public final class MunchySMP extends JavaPlugin {
         register("keyall", crates);
         register("stats", new StatsCommand(this));
         register("chunkypregen", new ChunkPreGenerationCommand(this));
-        RewardShulkerManager rewardShulkers = new RewardShulkerManager(this);
+        RewardShulkerManager rewardShulkers = new RewardShulkerManager(this, crates);
         FeatureManager features = new FeatureManager(this, rewardShulkers);
         GameplaySystems gameplay = new GameplaySystems(this);
+        new CombatManager(this);
         new AutomatedSpawnerManager(this);
         for (String command : new String[]{"shards", "eco", "kit", "leaderboard", "playershop", "spawner", "discord"}) register(command, gameplay);
         for (String command : new String[]{"staffperms", "setrank", "delrank", "rank", "ftp", "staffmode", "vanish", "freeze", "unfreeze", "sus", "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history", "staffchat", "invsee", "enderchest", "shop", "blocks", "sharddrill", "afk", "spawn", "tabip", "clientinfo", "ipcheck", "ipban"}) {
