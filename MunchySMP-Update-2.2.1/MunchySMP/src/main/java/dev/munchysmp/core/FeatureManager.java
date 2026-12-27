@@ -147,6 +147,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "media" -> attachment.setPermission("munchysmp.kit.media", true);
             case "media+" -> { attachment.setPermission("munchysmp.kit.media", true); attachment.setPermission("munchysmp.kit.media+", true); }
         }
+        for (String permission : EDITABLE_PERMS) {
+            String key = "players." + p.getUniqueId() + "." + permission;
+            if (staffPermissions.contains(key)) attachment.setPermission("munchysmp." + permission, staffPermissions.getBoolean(key));
+        }
         attachments.put(p.getUniqueId(), attachment);
         p.setDisplayName(rankPrefix(p) + p.getName());
         p.setPlayerListName(rankPrefix(p) + p.getName());
@@ -496,7 +500,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "ipban" -> {
                 if(!allowed(sender,"munchysmp.mod")) return true;
                 if(args.length<1){sender.sendMessage("§e/ipban <player> [reason]");return true;}
-                OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String id=target.getUniqueId().toString();
+                OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);
+                if (isProtectedRank(target.getUniqueId())) { sender.sendMessage("§cOwner and Dev accounts cannot be IP-banned."); return true; }
+                String id=target.getUniqueId().toString();
                 String ip=connectionLog.getString(id+".ip","");
                 if(ip.isBlank()||ip.equalsIgnoreCase("Unavailable")){sender.sendMessage("§cNo recorded IP for that player.");return true;}
                 String reason=args.length>1?String.join(" ",Arrays.copyOfRange(args,1,args.length)):"Banned by staff";
@@ -532,11 +538,20 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
     }
 
+    private boolean isProtectedRank(UUID id) {
+        String rank = ranks.getOrDefault(id, rankData.getString(id.toString(), "default"));
+        return rank.equalsIgnoreCase("owner") || rank.equalsIgnoreCase("dev");
+    }
+
     private boolean punishment(CommandSender sender, String cmd, String[] a) {
         if (a.length < 1) { sender.sendMessage("§e/" + cmd + " <player> [duration] [reason]"); return true; }
         String name = a[0];
         OfflinePlayer target = Bukkit.getOfflinePlayer(name);
         String path = target.getUniqueId().toString();
+        if (Set.of("ban", "tempban", "kick").contains(cmd) && isProtectedRank(target.getUniqueId())) {
+            sender.sendMessage("§cOwner and Dev accounts cannot be banned or kicked.");
+            return true;
+        }
         List<String> history = punishments.getStringList("history." + path);
         if (cmd.equals("history")) {
             sender.sendMessage("§ePunishment history for " + name);
@@ -813,52 +828,74 @@ public final class FeatureManager implements CommandExecutor, Listener {
         openBlockQuantity(p, product);
     }
 
+    private static final String PLAYER_PERMS_PREFIX = "§5§lPlayer Permissions: §d";
+    private final Map<UUID, UUID> staffPermTargets = new HashMap<>();
+    private static final List<String> EDITABLE_PERMS = List.of("admin", "mod", "staff", "rank", "helper");
     private void openStaffPermsHome(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, STAFF_PERMS_HOME);
-        String[] staffRanks = {"sradmin", "admin", "srmod", "mod", "srhelper", "helper"};
-        Material[] icons = {Material.NETHERITE_CHESTPLATE, Material.DIAMOND_CHESTPLATE, Material.IRON_CHESTPLATE, Material.CHAINMAIL_CHESTPLATE, Material.GOLDEN_CHESTPLATE, Material.LEATHER_CHESTPLATE};
-        int[] slots = {10, 11, 12, 14, 15, 16};
-        for (int i = 0; i < staffRanks.length; i++) inv.setItem(slots[i], item(icons[i], "&d" + staffRanks[i].toUpperCase(Locale.ROOT) + " Permissions", "&7Click to manage this rank."));
+        Inventory inv = Bukkit.createInventory(null, 54, STAFF_PERMS_HOME);
+        int slot = 0;
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            if (slot >= 45) break;
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            SkullMeta meta = (SkullMeta) head.getItemMeta();
+            meta.setOwningPlayer(target);
+            meta.setDisplayName("§e" + target.getName());
+            meta.setLore(List.of("§7Click to edit this player's permissions."));
+            head.setItemMeta(meta);
+            inv.setItem(slot++, head);
+        }
+        inv.setItem(49, item(Material.BARRIER, "&cClose"));
         p.openInventory(inv);
     }
-    private void openStaffPermsRank(Player p, String rank) {
-        rank = rank.toLowerCase(Locale.ROOT);
-        if (!Set.of("sradmin", "admin", "srmod", "mod", "srhelper", "helper").contains(rank)) return;
-        Inventory inv = Bukkit.createInventory(null, 27, STAFF_PERMS_RANK + rank.toUpperCase(Locale.ROOT));
-        String[] permissions = {"admin", "mod", "staff"};
-        Material[] icons = {Material.NETHER_STAR, Material.IRON_SWORD, Material.COMPASS};
-        int[] slots = {11, 13, 15};
-        for (int i = 0; i < permissions.length; i++) {
-            boolean enabled = staffPermissions.getBoolean("ranks." + rank + "." + permissions[i], false);
-            inv.setItem(slots[i], item(enabled ? Material.LIME_DYE : Material.GRAY_DYE, (enabled ? "&a" : "&c") + permissions[i].toUpperCase(Locale.ROOT), "&7Click to " + (enabled ? "disable" : "enable") + " this permission.", enabled ? "&aCurrently ON" : "&cCurrently OFF"));
+    private void openStaffPermsPlayer(Player staff, Player target) {
+        staffPermTargets.put(staff.getUniqueId(), target.getUniqueId());
+        Inventory inv = Bukkit.createInventory(null, 27, PLAYER_PERMS_PREFIX + target.getName());
+        for (int i = 0; i < EDITABLE_PERMS.size(); i++) {
+            String perm = EDITABLE_PERMS.get(i);
+            String key = "players." + target.getUniqueId() + "." + perm;
+            boolean rankDefault = target.hasPermission("munchysmp." + perm);
+            boolean override = staffPermissions.contains(key);
+            boolean enabled = override ? staffPermissions.getBoolean(key) : rankDefault;
+            String state = override ? "Custom override" : "Rank default";
+            inv.setItem(10 + i, item(enabled ? Material.LIME_DYE : Material.GRAY_DYE,
+                    (enabled ? "&a" : "&c") + perm.toUpperCase(Locale.ROOT),
+                    "&7Permission: &fmunchysmp." + perm,
+                    "&7Status: " + (enabled ? "&aON" : "&cOFF"),
+                    "&7" + state, "&eClick to toggle."));
         }
-        inv.setItem(22, item(Material.ARROW, "&eBack", "&7Return to staff ranks."));
-        p.openInventory(inv);
+        inv.setItem(22, item(Material.ARROW, "&eBack", "&7Return to online players."));
+        staff.openInventory(inv);
     }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
         if (e.getWhoClicked() instanceof Player staffPlayer) {
             String guiTitle = e.getView().getTitle();
-            if (guiTitle.equals(STAFF_PERMS_HOME) || guiTitle.startsWith(STAFF_PERMS_RANK)) {
+            if (guiTitle.equals(STAFF_PERMS_HOME) || guiTitle.startsWith(PLAYER_PERMS_PREFIX)) {
                 e.setCancelled(true);
                 if (!isOwnerOrDev(staffPlayer) || e.getClickedInventory() != e.getView().getTopInventory()) return;
                 ItemStack selected = e.getCurrentItem();
                 if (selected == null || !selected.hasItemMeta()) return;
-                String display = ChatColor.stripColor(selected.getItemMeta().getDisplayName()).toLowerCase(Locale.ROOT);
                 if (guiTitle.equals(STAFF_PERMS_HOME)) {
-                    String selectedRank = display.replace(" permissions", "").replace(" ", "");
-                    if (Set.of("sradmin", "admin", "srmod", "mod", "srhelper", "helper").contains(selectedRank)) openStaffPermsRank(staffPlayer, selectedRank);
+                    if (selected.getType() == Material.BARRIER) { staffPlayer.closeInventory(); return; }
+                    if (selected.getItemMeta() instanceof SkullMeta skull && skull.getOwningPlayer() != null) {
+                        Player target = Bukkit.getPlayer(skull.getOwningPlayer().getUniqueId());
+                        if (target != null) openStaffPermsPlayer(staffPlayer, target);
+                    }
                     return;
                 }
-                String selectedRank = ChatColor.stripColor(guiTitle).replace("Permissions: ", "").trim().toLowerCase(Locale.ROOT);
+                String display = ChatColor.stripColor(selected.getItemMeta().getDisplayName()).toLowerCase(Locale.ROOT);
+                UUID targetId = staffPermTargets.get(staffPlayer.getUniqueId());
+                Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
                 if (display.equals("back")) { openStaffPermsHome(staffPlayer); return; }
-                if (Set.of("admin", "mod", "staff").contains(display)) {
-                    String key = "ranks." + selectedRank + "." + display;
-                    boolean enabled = !staffPermissions.getBoolean(key, false);
-                    staffPermissions.set(key, enabled);
+                if (target == null) { staffPlayer.sendMessage("§cThat player is no longer online."); openStaffPermsHome(staffPlayer); return; }
+                String perm = display;
+                if (EDITABLE_PERMS.contains(perm)) {
+                    String key = "players." + target.getUniqueId() + "." + perm;
+                    boolean current = staffPermissions.contains(key) ? staffPermissions.getBoolean(key) : target.hasPermission("munchysmp." + perm);
+                    staffPermissions.set(key, !current);
                     save(staffPermissions, staffPermissionsFile);
-                    for (Player online : Bukkit.getOnlinePlayers()) if (ranks.getOrDefault(online.getUniqueId(), "default").equalsIgnoreCase(selectedRank)) applyRank(online);
-                    openStaffPermsRank(staffPlayer, selectedRank);
-                    staffPlayer.sendMessage("§a" + selectedRank + " " + display + " permission " + (enabled ? "enabled" : "disabled") + ".");
+                    applyRank(target);
+                    openStaffPermsPlayer(staffPlayer, target);
+                    staffPlayer.sendMessage("§a" + perm + " permission for " + target.getName() + " set to " + (!current ? "ON" : "OFF") + ".");
                 }
                 return;
             }
