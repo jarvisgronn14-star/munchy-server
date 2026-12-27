@@ -72,7 +72,7 @@ public final class WorthCommand implements CommandExecutor, TabCompleter, Listen
     private void updateInventoryTooltips(Player player) {
         for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
-            if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) continue;
+            if (stack == null || stack.getType().isAir()) continue;
             ItemMeta meta = stack.getItemMeta();
             List<String> lore = new ArrayList<>(meta.hasLore() ? meta.getLore() : List.of());
             boolean changed = lore.removeIf(line -> org.bukkit.ChatColor.stripColor(line).startsWith(WORTH_LORE_MARKER));
