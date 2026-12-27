@@ -248,6 +248,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
         Player joining = e.getPlayer();
+        removeStaffModeItems(joining);
         applyRank(joining);
         recordClientAndConnection(joining);
         for (UUID hiddenId : vanished) {
@@ -257,6 +258,15 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if (vanished.contains(joining.getUniqueId())) for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != joining) viewer.hidePlayer(plugin, joining);
         CrateManager.migrateLegacyKeys(plugin, joining);
         updateScoreboard(joining);
+    }
+
+    private void removeStaffModeItems(Player player) {
+        for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack == null || !stack.hasItemMeta() || !stack.getItemMeta().hasDisplayName()) continue;
+            String name = ChatColor.stripColor(stack.getItemMeta().getDisplayName());
+            if (name.equalsIgnoreCase("Player Teleport") || name.equalsIgnoreCase("Staff Tools")) player.getInventory().setItem(slot, null);
+        }
     }
 
     private void recordClientAndConnection(Player player) {
