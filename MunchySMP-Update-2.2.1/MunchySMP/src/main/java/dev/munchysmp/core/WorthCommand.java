@@ -79,7 +79,6 @@ public final class WorthCommand implements CommandExecutor, TabCompleter, Listen
             double each = worthIncludingContents(stack, 0);
             if (each >= 0) {
                 lore.add("§8Sell worth: §a" + plugin.money(each) + " each");
-                lore.add("§8Stack worth: §a" + plugin.money(each * stack.getAmount()));
                 changed = true;
             }
             if (changed) {
