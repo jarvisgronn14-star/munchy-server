@@ -55,7 +55,12 @@ public final class RandomTeleportCommand implements CommandExecutor, Listener {
         if (environment == null) { player.sendMessage(plugin.message("&eUsage: /rtp <overworld|nether|end>")); return; }
         World world = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == environment).findFirst().orElse(null);
         if (world == null) { player.sendMessage(plugin.message("&cThat dimension is not loaded on this server.")); return; }
-        int radius = Math.max(100, plugin.getConfig().getInt("rtp.radius", 5000));
+        int radius = switch (environment) {
+            case NORMAL -> Math.max(100, plugin.getConfig().getInt("rtp.overworld-radius", 50000));
+            case NETHER -> Math.max(100, plugin.getConfig().getInt("rtp.nether-radius", 20000));
+            case THE_END -> Math.max(100, plugin.getConfig().getInt("rtp.end-radius", 20000));
+            default -> 50000;
+        };
         int attempts = Math.max(5, plugin.getConfig().getInt("rtp.attempts", 30));
         for (int i = 0; i < attempts; i++) {
             int x = ThreadLocalRandom.current().nextInt(-radius, radius + 1), z = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
