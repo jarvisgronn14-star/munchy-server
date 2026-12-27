@@ -166,6 +166,9 @@ commands:
     description: View server leaderboards.
     aliases: [lb]
     usage: /leaderboard <money|shards|kills|playtime>
+  npc:
+    description: Place and manage built-in server NPCs and leaderboard holograms.
+    usage: /npc <set|remove> <money|shards|kills|playtime|rtp|all>
   baltop:
     description: View the richest players in a GUI.
     usage: /baltop
