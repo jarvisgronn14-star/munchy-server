@@ -32,7 +32,7 @@ public final class PayCommand implements CommandExecutor {
         }
         double amount;
         try {
-            amount = Double.parseDouble(args[1]);
+            amount = MoneyAmount.parse(args[1]);
         } catch (NumberFormatException exception) {
             player.sendMessage(plugin.message("&cEnter a valid amount."));
             return true;
