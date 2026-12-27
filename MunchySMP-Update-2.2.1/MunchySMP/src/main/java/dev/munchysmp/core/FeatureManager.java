@@ -376,7 +376,6 @@ public final class FeatureManager implements CommandExecutor, Listener {
         Objective moneyBelow = board.getObjective("moneytag");
         if (moneyBelow == null) moneyBelow = board.registerNewObjective("moneytag", Criteria.DUMMY, "§f$");
         moneyBelow.setDisplaySlot(DisplaySlot.BELOW_NAME);
-        moneyBelow.numberFormat(NumberFormat.blank());
         for (Player online : Bukkit.getOnlinePlayers()) {
             String teamId = "p" + online.getUniqueId().toString().replace("-", "").substring(0, 15);
             Team team = board.getTeam(teamId);
@@ -1292,7 +1291,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private void dropDrillItems(Location location, ItemStack stack) {
         int remaining = stack.getAmount();
-        for (org.bukkit.entity.Entity entity : location.getWorld().getNearbyEntities(location, 2.5, 2.5, 2.5)) {
+        for (org.bukkit.entity.Entity entity : location.getWorld().getNearbyEntities(location, 4.5, 4.5, 4.5)) {
             if (!(entity instanceof org.bukkit.entity.Item item)) continue;
             ItemStack existing = item.getItemStack();
             if (!existing.isSimilar(stack) || existing.getAmount() >= existing.getMaxStackSize()) continue;
