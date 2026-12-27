@@ -37,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class FeatureManager implements CommandExecutor, Listener {
     private final MunchySMP plugin;
     private final RewardShulkerManager rewardShulkers;
+    private final ExpandedEnderChestManager expandedEnderChests;
     private final Map<UUID, Boolean> staffMode = new HashMap<>();
     private final Set<UUID> frozen = new HashSet<>();
     private final Set<UUID> vanished = new HashSet<>();
@@ -75,9 +76,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private record ShopEntry(Material material, double price) {}
 
-    public FeatureManager(MunchySMP plugin, RewardShulkerManager rewardShulkers) {
+    public FeatureManager(MunchySMP plugin, RewardShulkerManager rewardShulkers, ExpandedEnderChestManager expandedEnderChests) {
         this.plugin = plugin;
         this.rewardShulkers = rewardShulkers;
+        this.expandedEnderChests = expandedEnderChests;
         plugin.getConfig().addDefault("chat-filter.enabled", true);
         plugin.getConfig().addDefault("chat-filter.blocked-words", List.of(
                 "nigger", "nigga", "coon", "kike", "chink", "gook", "spic", "wetback",
@@ -601,13 +603,13 @@ public final class FeatureManager implements CommandExecutor, Listener {
                     return true;
                 }
                 if (args.length == 0) {
-                    p.openInventory(p.getEnderChest());
+                    expandedEnderChests.open(p, p.getUniqueId());
                     return true;
                 }
                 if (!allowed(sender, "munchysmp.mod")) return true;
                 Player target = Bukkit.getPlayerExact(args[0]);
                 if (target == null) { p.sendMessage(plugin.message("&cPlayer not online.")); return true; }
-                p.openInventory(target.getEnderChest());
+                expandedEnderChests.open(p, target.getUniqueId());
                 return true;
             }
             case "shop" -> { if(!(sender instanceof Player p))return true;openShop(p);return true; }
