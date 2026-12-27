@@ -9,6 +9,7 @@ import java.io.File;
 public final class MunchySMP extends JavaPlugin {
     private EconomyManager economy;
     private ServerNpcManager npcManager;
+    private ChunkPreGenerationCommand preGeneration;
 
     @Override
     public void onEnable() {
@@ -61,7 +62,8 @@ public final class MunchySMP extends JavaPlugin {
         register("crates", crates);
         register("keyall", crates);
         register("stats", new StatsCommand(this));
-        register("chunkypregen", new ChunkPreGenerationCommand(this));
+        preGeneration = new ChunkPreGenerationCommand(this);
+        register("chunkypregen", preGeneration);
         RewardShulkerManager rewardShulkers = new RewardShulkerManager(this, crates);
         ExpandedEnderChestManager expandedEnderChests = new ExpandedEnderChestManager(this);
         FeatureManager features = new FeatureManager(this, rewardShulkers, expandedEnderChests);
@@ -200,6 +202,7 @@ public final class MunchySMP extends JavaPlugin {
     @Override
     public void onDisable() {
         if (npcManager != null) npcManager.shutdown();
+        if (preGeneration != null) preGeneration.shutdown();
         if (economy != null) economy.save();
     }
 
