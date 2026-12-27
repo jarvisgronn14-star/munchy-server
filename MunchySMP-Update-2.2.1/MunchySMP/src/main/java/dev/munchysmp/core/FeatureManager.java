@@ -98,7 +98,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
             try { long expiry = muteSection.getLong(key); if (expiry > System.currentTimeMillis()) mutedUntil.put(UUID.fromString(key), expiry); } catch (IllegalArgumentException ignored) { }
         }
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player online : Bukkit.getOnlinePlayers()) { grantHourlyKey(online); updateScoreboard(online); updateTab(online); rewardAfkArea(online); removeBundles(online); } }, 20L, 20L);
+        ensureGlobalKeyallTimer();
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> { runGlobalKeyall(); for (Player online : Bukkit.getOnlinePlayers()) { updateScoreboard(online); updateTab(online); rewardAfkArea(online); removeBundles(online); } }, 20L, 20L);
     }
 
     private YamlConfiguration load(File f) {
@@ -243,7 +244,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
         if (vanished.contains(joining.getUniqueId())) for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != joining) viewer.hidePlayer(plugin, joining);
         CrateManager.migrateLegacyKeys(plugin, joining);
-        grantHourlyKey(joining); updateScoreboard(joining);
+        updateScoreboard(joining);
     }
 
     private void recordClientAndConnection(Player player) {
@@ -282,16 +283,37 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
     }
 
-    private void grantHourlyKey(Player p) {
-        long now = System.currentTimeMillis();
-        String key = p.getUniqueId().toString();
-        long lastReward = hourlyData.getLong(key, 0L);
-        if (lastReward <= 0L || now - lastReward >= 3_600_000L) {
-            CrateManager.addKey(plugin, p.getUniqueId(), "common", 1);
-            p.sendMessage(plugin.message("&aYou received 1 Common Crate key! Use /crates to claim a reward."));
-            hourlyData.set(key, now);
+    private static final long KEYALL_INTERVAL_MS = 3_600_000L;
+
+    private void ensureGlobalKeyallTimer() {
+        if (hourlyData.getLong("global-next", 0L) <= 0L) {
+            hourlyData.set("global-next", System.currentTimeMillis() + KEYALL_INTERVAL_MS);
             save(hourlyData, hourlyFile);
         }
+    }
+
+    private void runGlobalKeyall() {
+        long now = System.currentTimeMillis();
+        long next = hourlyData.getLong("global-next", now + KEYALL_INTERVAL_MS);
+        if (now < next) return;
+
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            CrateManager.addKey(plugin, online.getUniqueId(), "common", 1);
+            online.sendMessage(plugin.message("&aHourly Keyall! You received 1 Common Key."));
+        }
+        hourlyData.set("global-next", now + KEYALL_INTERVAL_MS);
+        save(hourlyData, hourlyFile);
+    }
+
+    private String keyallCountdown() {
+        long remaining = Math.max(0L, hourlyData.getLong("global-next", System.currentTimeMillis() + KEYALL_INTERVAL_MS) - System.currentTimeMillis());
+        long seconds = (remaining + 999L) / 1000L;
+        long hours = seconds / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long secs = seconds % 60L;
+        return hours > 0
+                ? String.format(Locale.US, "%dh %02dm %02ds", hours, minutes, secs)
+                : String.format(Locale.US, "%dm %02ds", minutes, secs);
     }
     private void updateScoreboard(Player p) {
         Scoreboard board = scoreboards.computeIfAbsent(p.getUniqueId(), id -> Bukkit.getScoreboardManager().getNewScoreboard());
@@ -307,7 +329,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§dShards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
         objective.getScore("§cKills: §c"+Integer.toString(kills)).setScore(10);
         objective.getScore("§6Deaths: §6"+Integer.toString(deaths)).setScore(9);
-        objective.getScore("§dKeyall: §d"+MunchySMP.compactNumber(CrateManager.keyCount(plugin, p.getUniqueId(), "common"))).setScore(8);
+        objective.getScore("§dKeyall: §d"+keyallCountdown()).setScore(8);
         objective.getScore("§ePlaytime: §e"+playtime).setScore(7);
         
         p.setScoreboard(board);
