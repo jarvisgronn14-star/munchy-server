@@ -53,6 +53,11 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private static final String STAFF_PERMS_HOME = "§5§lStaff Permissions";
     private static final String STAFF_PERMS_RANK = "§5§lPermissions: §d";
     private final Map<UUID, List<String>> suspicious = new HashMap<>();
+    private final Map<UUID, UUID> susGuiTargets = new HashMap<>();
+    private final Map<UUID, Deque<Long>> movementFlagTimes = new HashMap<>();
+    private final Map<UUID, Long> recentTeleport = new HashMap<>();
+    private static final String SUS_GUI_TITLE = "§4§lSuspicious Players";
+    private static final String SUS_DETAIL_PREFIX = "§4§lSus Review: ";
     private final File rankFile, susFile, punishmentFile, clientLogFile, connectionLogFile;
     private final YamlConfiguration rankData, susData, punishments, clientLog, connectionLog;
     private final Map<Integer, ShopEntry> shopSlots = new HashMap<>();
@@ -336,7 +341,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§dShards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
         objective.getScore("§cKills: §c"+Integer.toString(kills)).setScore(10);
         objective.getScore("§6Deaths: §6"+Integer.toString(deaths)).setScore(9);
-        objective.getScore("§dKeyall: §d"+keyallCountdown()).setScore(8);
+        objective.getScore("§9Keyall: §9"+keyallCountdown()).setScore(8);
         objective.getScore("§ePlaytime: §e"+playtime).setScore(7);
         
         p.setScoreboard(board);
@@ -451,6 +456,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
         // AFK time is earned only while online inside the configured region.
         resetAfkTimer(event.getPlayer().getUniqueId().toString());
         afk.remove(event.getPlayer().getUniqueId());
+        movementFlagTimes.remove(event.getPlayer().getUniqueId());
+        recentTeleport.remove(event.getPlayer().getUniqueId());
+        susGuiTargets.remove(event.getPlayer().getUniqueId());
         scoreboards.remove(event.getPlayer().getUniqueId());
         org.bukkit.permissions.PermissionAttachment attachment = attachments.remove(event.getPlayer().getUniqueId());
         if (attachment != null) event.getPlayer().removeAttachment(attachment);
@@ -509,8 +517,6 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 if (on) {
                     vanished.add(p.getUniqueId());
                     for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p) viewer.hidePlayer(plugin,p);
-                    p.getInventory().addItem(item(Material.COMPASS,"&dPlayer Teleport","&7Right-click a player to investigate"));
-                    p.getInventory().addItem(item(Material.BOOK,"&dStaff Tools","&7Use moderation commands"));
                     p.setAllowFlight(true); p.setFlying(true);
                     p.sendMessage("§dStaff mode §aenabled §7— you are now invisible to other players.");
                 } else {
@@ -525,7 +531,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "vanish" -> { if(!allowedCommand(sender,cmd,"munchysmp.staff"))return true;if(!(sender instanceof Player p))return true;boolean hide=vanished.add(p.getUniqueId());if(!hide)vanished.remove(p.getUniqueId());for(Player viewer:Bukkit.getOnlinePlayers())if(viewer!=p){if(hide)viewer.hidePlayer(plugin,p);else viewer.showPlayer(plugin,p);}p.sendMessage("§dVanish "+(hide?"§aenabled":"§cdisabled"));return true; }
             case "freeze" -> { if(!allowedCommand(sender,cmd,"munchysmp.mod"))return true;if(args.length!=1){sender.sendMessage("§e/freeze <player>");return true;}Player t=Bukkit.getPlayerExact(args[0]);if(t==null){sender.sendMessage("§cPlayer not online.");return true;}frozen.add(t.getUniqueId());t.sendMessage("§cYou have been frozen by staff. Do not disconnect.");sender.sendMessage("§aFroze "+t.getName());return true; }
             case "unfreeze" -> { if(!allowedCommand(sender,cmd,"munchysmp.mod"))return true;if(args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t!=null){frozen.remove(t.getUniqueId());t.sendMessage("§aYou have been unfrozen.");}return true; }
-            case "sus" -> { if(!allowedCommand(sender,cmd,"munchysmp.admin"))return true;if(args.length==0){sender.sendMessage("§dSuspicious players:");if(suspicious.isEmpty())sender.sendMessage("§7No players flagged.");for(var entry:suspicious.entrySet()){OfflinePlayer target=Bukkit.getOfflinePlayer(entry.getKey());sender.sendMessage("§e- "+target.getName()+" §7("+entry.getValue().size()+" flags) §f/sus "+target.getName());}return true;}if(args[0].equalsIgnoreCase("clear")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);suspicious.remove(target.getUniqueId());susData.set(target.getUniqueId().toString(),null);save(susData,susFile);sender.sendMessage("§aCleared flags.");return true;}if(args[0].equalsIgnoreCase("tp")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);if(sender instanceof Player p&&target.isOnline())p.teleport(target.getPlayer());else sender.sendMessage("§cPlayer is not online or you are console.");return true;}if(args[0].equalsIgnoreCase("review")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);List<String> flags=suspicious.computeIfAbsent(target.getUniqueId(),k->new ArrayList<>());flags.add(System.currentTimeMillis()+": Reviewed by "+sender.getName());susData.set(target.getUniqueId().toString(),flags);save(susData,susFile);sender.sendMessage("§aMarked "+target.getName()+" as reviewed.");return true;}OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);sender.sendMessage("§dFlags for "+target.getName()+":");for(String flag:suspicious.getOrDefault(target.getUniqueId(),List.of()))sender.sendMessage("§7- "+flag);return true; }
+            case "sus" -> { if(!allowedCommand(sender,cmd,"munchysmp.admin"))return true;if(args.length==0){if(sender instanceof Player staff)openSusGui(staff);else{sender.sendMessage("§dSuspicious players:");if(suspicious.isEmpty())sender.sendMessage("§7No players flagged.");for(var entry:suspicious.entrySet()){OfflinePlayer target=Bukkit.getOfflinePlayer(entry.getKey());sender.sendMessage("§e- "+target.getName()+" §7("+entry.getValue().size()+" flags)");}}return true;}if(args[0].equalsIgnoreCase("clear")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);suspicious.remove(target.getUniqueId());susData.set(target.getUniqueId().toString(),null);save(susData,susFile);sender.sendMessage("§aCleared flags.");return true;}if(args[0].equalsIgnoreCase("tp")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);if(sender instanceof Player p&&target.isOnline())p.teleport(target.getPlayer());else sender.sendMessage("§cPlayer is not online or you are console.");return true;}if(args[0].equalsIgnoreCase("review")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);List<String> flags=suspicious.computeIfAbsent(target.getUniqueId(),k->new ArrayList<>());flags.add(System.currentTimeMillis()+": Reviewed by "+sender.getName());susData.set(target.getUniqueId().toString(),flags);save(susData,susFile);sender.sendMessage("§aMarked "+target.getName()+" as reviewed.");return true;}OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);sender.sendMessage("§dFlags for "+target.getName()+":");for(String flag:suspicious.getOrDefault(target.getUniqueId(),List.of()))sender.sendMessage("§7- "+flag);return true; }
             case "clientinfo" -> {
                 if(!allowedCommand(sender,cmd,"munchysmp.mod")) return true;
                 if(args.length!=1){sender.sendMessage("§e/clientinfo <player>");return true;}
@@ -955,6 +961,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         staff.openInventory(inv);
     }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
+        if (e.getWhoClicked() instanceof Player susStaff && handleSusGuiClick(susStaff, e)) return;
         if (e.getWhoClicked() instanceof Player staffPlayer) {
             String guiTitle = e.getView().getTitle();
             if (guiTitle.equals(STAFF_PERMS_HOME) || guiTitle.startsWith(PLAYER_PERMS_PREFIX)) {
@@ -1010,6 +1017,81 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if (category.equalsIgnoreCase("Blocks")) { openBlockQuantity(p, product); return; }
         purchase(p,product,shopQuantities.getOrDefault(p.getUniqueId(),1));
     }
+
+    private void openSusGui(Player staff) {
+        Inventory inv = Bukkit.createInventory(null, 54, SUS_GUI_TITLE);
+        int slot = 0;
+        for (var entry : suspicious.entrySet()) {
+            if (slot >= 45) break;
+            OfflinePlayer target = Bukkit.getOfflinePlayer(entry.getKey());
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            SkullMeta meta = (SkullMeta) head.getItemMeta();
+            meta.setOwningPlayer(target);
+            meta.setDisplayName("§c" + (target.getName() == null ? entry.getKey().toString() : target.getName()));
+            List<String> lore = new ArrayList<>();
+            lore.add("§7Flags: §f" + entry.getValue().size());
+            lore.add("§eClick to review");
+            for (String flag : entry.getValue()) lore.add("§8• §7" + flag);
+            meta.setLore(lore);
+            head.setItemMeta(meta);
+            inv.setItem(slot++, head);
+        }
+        if (slot == 0) inv.setItem(22, item(Material.LIME_STAINED_GLASS_PANE, "&aNo suspicious players", "&7No movement flags recorded."));
+        staff.openInventory(inv);
+    }
+
+    private void openSusDetail(Player staff, UUID targetId) {
+        susGuiTargets.put(staff.getUniqueId(), targetId);
+        OfflinePlayer target = Bukkit.getOfflinePlayer(targetId);
+        String name = target.getName() == null ? "Unknown" : target.getName();
+        Inventory inv = Bukkit.createInventory(null, 54, SUS_DETAIL_PREFIX + name);
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        SkullMeta skull = (SkullMeta) head.getItemMeta();
+        skull.setOwningPlayer(target);
+        skull.setDisplayName("§c" + name);
+        skull.setLore(List.of("§7Total flags: §f" + suspicious.getOrDefault(targetId, List.of()).size()));
+        head.setItemMeta(skull);
+        inv.setItem(4, head);
+        List<String> flags = suspicious.getOrDefault(targetId, List.of());
+        for (int i = 0; i < flags.size() && i < 28; i++) inv.setItem(10 + i, item(Material.PAPER, "&eFlag #" + (i + 1), "&7" + flags.get(i)));
+        inv.setItem(45, item(Material.BARRIER, "&cClear Flags"));
+        inv.setItem(47, item(Material.COMPASS, "&bTeleport to Player"));
+        inv.setItem(49, item(Material.ARROW, "&eBack"));
+        staff.openInventory(inv);
+    }
+
+    private boolean handleSusGuiClick(Player staff, InventoryClickEvent event) {
+        String title = event.getView().getTitle();
+        if (!title.equals(SUS_GUI_TITLE) && !title.startsWith(SUS_DETAIL_PREFIX)) return false;
+        event.setCancelled(true);
+        if (event.getClickedInventory() != event.getView().getTopInventory()) return true;
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null) return true;
+        if (title.equals(SUS_GUI_TITLE)) {
+            if (clicked.getItemMeta() instanceof SkullMeta skull && skull.getOwningPlayer() != null)
+                openSusDetail(staff, skull.getOwningPlayer().getUniqueId());
+            return true;
+        }
+        UUID targetId = susGuiTargets.get(staff.getUniqueId());
+        if (targetId == null) { openSusGui(staff); return true; }
+        if (event.getRawSlot() == 49) { openSusGui(staff); return true; }
+        if (event.getRawSlot() == 45) {
+            suspicious.remove(targetId);
+            susData.set(targetId.toString(), null);
+            save(susData, susFile);
+            staff.sendMessage("§aCleared suspicious flags.");
+            openSusGui(staff);
+            return true;
+        }
+        if (event.getRawSlot() == 47) {
+            Player target = Bukkit.getPlayer(targetId);
+            if (target == null) staff.sendMessage("§cThat player is offline.");
+            else staff.teleport(target);
+            return true;
+        }
+        return true;
+    }
+
     private void purchase(Player p,ShopProduct product,int quantity){
         quantity=Math.max(1,Math.min(2304,quantity));
         long total=product.price()*quantity;
@@ -1029,8 +1111,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
     }
 
-    @EventHandler public void onMove(PlayerMoveEvent e){Player p=e.getPlayer();if(e.getTo()!=null&&afk.contains(p.getUniqueId())&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){afk.remove(p.getUniqueId());resetAfkTimer(p.getUniqueId().toString());p.sendMessage(plugin.message("&cYou moved, so AFK mode was disabled."));updateScoreboard(p);}if(frozen.contains(p.getUniqueId())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ())){e.setTo(e.getFrom());return;}if(e.getTo()==null||p.isFlying()||p.isInsideVehicle()||p.getGameMode()!=GameMode.SURVIVAL)return;double dx=e.getTo().getX()-e.getFrom().getX(),dz=e.getTo().getZ()-e.getFrom().getZ();if(dx*dx+dz*dz>4.0&&p.getVelocity().getY()>=-0.1){flag(p,"Unusual horizontal movement (review only)");}}
-    private void flag(Player p,String why){List<String> list=suspicious.computeIfAbsent(p.getUniqueId(),k->new ArrayList<>());if(list.size()>100)list.remove(0);list.add(System.currentTimeMillis()+": "+why);susData.set(p.getUniqueId().toString(),list);save(susData,susFile);for(Player staff:Bukkit.getOnlinePlayers())if(staff.isOp()||staff.hasPermission("munchysmp.admin"))staff.sendMessage("§c[SUS] §e"+p.getName()+" §7- "+why);}
+    @EventHandler public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) { recentTeleport.put(event.getPlayer().getUniqueId(), System.currentTimeMillis()); }
+    @EventHandler public void onMove(PlayerMoveEvent e){Player p=e.getPlayer();if(e.getTo()!=null&&afk.contains(p.getUniqueId())&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){afk.remove(p.getUniqueId());resetAfkTimer(p.getUniqueId().toString());p.sendMessage(plugin.message("&cYou moved, so AFK mode was disabled."));updateScoreboard(p);}if(frozen.contains(p.getUniqueId())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ())){e.setTo(e.getFrom());return;}if(e.getTo()==null||p.isFlying()||p.isInsideVehicle()||p.isGliding()||p.getGameMode()!=GameMode.SURVIVAL)return;if(System.currentTimeMillis()-recentTeleport.getOrDefault(p.getUniqueId(),0L)<1500L)return;double dx=e.getTo().getX()-e.getFrom().getX(),dz=e.getTo().getZ()-e.getFrom().getZ();if(dx*dx+dz*dz>25.0&&p.getVelocity().getY()>=-0.1){flag(p,"Unusual horizontal movement");}}
+    private void flag(Player p,String why){List<String> list=suspicious.computeIfAbsent(p.getUniqueId(),k->new ArrayList<>());if(list.size()>100)list.remove(0);long now=System.currentTimeMillis();list.add(now+": "+why);susData.set(p.getUniqueId().toString(),list);save(susData,susFile);for(Player staff:Bukkit.getOnlinePlayers())if(staff.isOp()||staff.hasPermission("munchysmp.admin"))staff.sendMessage("§c[SUS] §e"+p.getName()+" §7- "+why);if(why.equals("Unusual horizontal movement")){Deque<Long> times=movementFlagTimes.computeIfAbsent(p.getUniqueId(),k->new ArrayDeque<>());while(!times.isEmpty()&&now-times.peekFirst()>10_000L)times.removeFirst();times.addLast(now);if(times.size()>=3){movementFlagTimes.remove(p.getUniqueId());p.kickPlayer("§cMunchySMP AntiCheat\n§7Repeated suspicious movement detected.");}}}
 
     @EventHandler public void onShardShopToolBreak(BlockBreakEvent e) {
         Player p = e.getPlayer();
