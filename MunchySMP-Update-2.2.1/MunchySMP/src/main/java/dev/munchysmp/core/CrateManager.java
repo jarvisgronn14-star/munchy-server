@@ -44,7 +44,28 @@ public final class CrateManager implements Listener, org.bukkit.command.CommandE
     }
     private int keys(UUID id,String tier){return load().getInt(id+"."+tier,0);}
     private boolean consume(UUID id,String tier){YamlConfiguration y=load();String p=id+"."+tier;int n=y.getInt(p,0);if(n<1)return false;y.set(p,n-1);save(y);return true;}
-    @Override public boolean onCommand(org.bukkit.command.CommandSender sender,org.bukkit.command.Command command,String label,String[] args){if(!(sender instanceof Player p)){sender.sendMessage("Players only.");return true;}if(args.length>=3&&args[0].equalsIgnoreCase("give")&&sender.hasPermission("munchysmp.admin")){Player target=Bukkit.getPlayerExact(args[1]);int amount;try{amount=Integer.parseInt(args[2]);}catch(Exception e){amount=0;}String tier=args.length>3?normal(args[3]):"common";if(target==null||amount<1){sender.sendMessage("§cUsage: /crates give <player> <amount> [common|gold|mythic|amethyst]");return true;}addKey(plugin,target.getUniqueId(),tier,amount);sender.sendMessage("§aAdded "+amount+" "+tier+" keys to "+target.getName()+".");return true;}openMain(p);return true;}
+    private boolean isOwnerOrDev(org.bukkit.command.CommandSender sender){return sender.hasPermission("munchysmp.owner")||sender.hasPermission("munchysmp.dev");}
+    @Override public boolean onCommand(org.bukkit.command.CommandSender sender,org.bukkit.command.Command command,String label,String[] args){
+        if(command.getName().equalsIgnoreCase("keyall") || (args.length>0&&args[0].equalsIgnoreCase("keyall"))){
+            if(!isOwnerOrDev(sender)){sender.sendMessage("§cOnly the Owner and Dev can give crate keys.");return true;}
+            String[] values=command.getName().equalsIgnoreCase("keyall")?args:Arrays.copyOfRange(args,1,args.length);
+            int amount=0;try{if(values.length>0)amount=Integer.parseInt(values[0]);}catch(NumberFormatException ignored){}
+            String tier=values.length>1?values[1].toLowerCase(Locale.ROOT):"common";
+            if(amount<1||!Set.of("common","gold","mythic","amethyst").contains(tier)){sender.sendMessage("§cUsage: /keyall <amount> [common|gold|mythic|amethyst]");return true;}
+            int count=0;
+            for(Player online:Bukkit.getOnlinePlayers()){addKey(plugin,online.getUniqueId(),tier,amount);online.sendMessage("§d§lMunchySMP §7You received §e"+amount+" "+cap(tier)+" crate key(s) §7from a server key-all!");count++;}
+            sender.sendMessage("§aGave "+amount+" "+tier+" key(s) to "+count+" online player(s).");return true;
+        }
+        if(args.length>=3&&args[0].equalsIgnoreCase("give")){
+            if(!isOwnerOrDev(sender)){sender.sendMessage("§cOnly the Owner and Dev can give crate keys.");return true;}
+            Player target=Bukkit.getPlayerExact(args[1]);int amount;try{amount=Integer.parseInt(args[2]);}catch(Exception e){amount=0;}
+            String tier=args.length>3?args[3].toLowerCase(Locale.ROOT):"common";
+            if(target==null||amount<1||!Set.of("common","gold","mythic","amethyst").contains(tier)){sender.sendMessage("§cUsage: /crates give <player> <amount> [common|gold|mythic|amethyst]");return true;}
+            addKey(plugin,target.getUniqueId(),tier,amount);target.sendMessage("§d§lMunchySMP §7You received §e"+amount+" "+cap(tier)+" crate key(s)§7.");sender.sendMessage("§aAdded "+amount+" "+tier+" keys to "+target.getName()+".");return true;
+        }
+        if(!(sender instanceof Player p)){sender.sendMessage("Players only.");return true;}
+        openMain(p);return true;
+    }
     private ItemStack icon(Material m,String name,String... lore){ItemStack i=new ItemStack(m);ItemMeta x=i.getItemMeta();x.setDisplayName(name);x.setLore(Arrays.asList(lore));i.setItemMeta(x);return i;}
     private void mark(ItemStack i,String action){ItemMeta m=i.getItemMeta();m.getPersistentDataContainer().set(actionKey,PersistentDataType.STRING,action);i.setItemMeta(m);}
     private void openMain(Player p){Inventory inv=Bukkit.createInventory(null,27,MAIN);String[] tiers={"common","gold","mythic","amethyst"};Material[] mats={Material.WHITE_SHULKER_BOX,Material.YELLOW_SHULKER_BOX,Material.RED_SHULKER_BOX,Material.PURPLE_SHULKER_BOX};for(int n=0;n<4;n++){String t=tiers[n];ItemStack i=icon(mats[n],"§d§l"+cap(t)+" Crate","§7Keys: §f"+MunchySMP.compactNumber(keys(p.getUniqueId(),t)),"§eClick to preview rewards");mark(i,"tier:"+t);inv.setItem(10+n*2,i);}inv.setItem(22,icon(Material.BARRIER,"§cClose"));p.openInventory(inv);}
