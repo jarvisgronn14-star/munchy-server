@@ -48,8 +48,15 @@ public final class ExpandedEnderChestManager implements Listener {
         ChestHolder holder = (ChestHolder) inv.getHolder();
         holder.inventory = inv;
         YamlConfiguration data = YamlConfiguration.loadConfiguration(file);
-        ItemStack[] contents = (ItemStack[]) data.get(owner.toString());
-        if (contents != null) inv.setContents(Arrays.copyOf(contents, 54));
+        List<?> stored = data.getList(owner.toString());
+        if (stored != null) {
+            ItemStack[] contents = new ItemStack[54];
+            for (int slot = 0; slot < Math.min(54, stored.size()); slot++) {
+                Object value = stored.get(slot);
+                if (value instanceof ItemStack item) contents[slot] = item;
+            }
+            inv.setContents(contents);
+        }
         openInventories.put(owner, inv);
         viewers.put(owner, viewer.getUniqueId());
         viewer.openInventory(inv);
@@ -75,7 +82,7 @@ public final class ExpandedEnderChestManager implements Listener {
 
     private void save(UUID owner, Inventory inventory) {
         YamlConfiguration data = YamlConfiguration.loadConfiguration(file);
-        data.set(owner.toString(), inventory.getContents());
+        data.set(owner.toString(), Arrays.asList(inventory.getContents()));
         try {
             plugin.getDataFolder().mkdirs();
             data.save(file);
