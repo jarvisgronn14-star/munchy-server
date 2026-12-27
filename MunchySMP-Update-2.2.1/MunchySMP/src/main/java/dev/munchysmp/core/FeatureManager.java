@@ -140,7 +140,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 for (String permission : List.of("admin", "mod", "staff"))
                     if (staffPermissions.getBoolean("ranks." + rank + "." + permission, false)) attachment.setPermission("munchysmp." + permission, true);
             }
-            case "pig+" -> { for (String tier : List.of("vip","elite","prime","pig","pig+")) attachment.setPermission("munchysmp.kit." + tier, true); }
+            case "pig+" -> { for (String tier : List.of("vip","elite","prime","pig","pig+","media","media+")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "pig" -> { for (String tier : List.of("vip","elite","prime","pig")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "prime" -> { for (String tier : List.of("vip","elite","prime")) attachment.setPermission("munchysmp.kit." + tier, true); }
             case "elite" -> { for (String tier : List.of("vip","elite")) attachment.setPermission("munchysmp.kit." + tier, true); }
@@ -270,12 +270,14 @@ public final class FeatureManager implements CommandExecutor, Listener {
     }
 
     private void grantHourlyKey(Player p) {
-        long hour = System.currentTimeMillis() / 3_600_000L;
+        long now = System.currentTimeMillis();
         String key = p.getUniqueId().toString();
-        if (hourlyData.getLong(key, -1L) < hour) {
+        long lastReward = hourlyData.getLong(key, 0L);
+        if (lastReward <= 0L || now - lastReward >= 3_600_000L) {
             CrateManager.addKey(plugin, p.getUniqueId(), "common", 1);
             p.sendMessage(plugin.message("&aYou received 1 Common Crate key! Use /crates to claim a reward."));
-            hourlyData.set(key, hour); save(hourlyData, hourlyFile);
+            hourlyData.set(key, now);
+            save(hourlyData, hourlyFile);
         }
     }
     private void updateScoreboard(Player p) {
@@ -292,7 +294,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§dShards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
         objective.getScore("§cKills: §c"+Integer.toString(kills)).setScore(10);
         objective.getScore("§6Deaths: §6"+Integer.toString(deaths)).setScore(9);
-        objective.getScore("§ePlaytime: §e"+playtime).setScore(8);
+        objective.getScore("§dKeyall: §d"+MunchySMP.compactNumber(CrateManager.keyCount(plugin, p.getUniqueId(), "common"))).setScore(8);
+        objective.getScore("§ePlaytime: §e"+playtime).setScore(7);
         
         p.setScoreboard(board);
     }
