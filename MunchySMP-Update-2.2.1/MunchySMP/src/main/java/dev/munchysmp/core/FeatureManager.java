@@ -135,7 +135,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         org.bukkit.permissions.PermissionAttachment attachment = p.addAttachment(plugin);
         attachment.setPermission("munchysmp.member", true);
         switch (rank) {
-            case "owner", "dev" -> { for (String permission : List.of("owner", "dev", "admin", "rank", "staff", "mod", "helper")) attachment.setPermission("munchysmp." + permission, true); }
+            case "owner", "dev" -> { for (String permission : EDITABLE_PERMS) attachment.setPermission("munchysmp." + permission, true); }
             case "sradmin", "admin", "srmod", "mod", "srhelper", "helper" -> {
                 for (String permission : List.of("admin", "mod", "staff"))
                     if (staffPermissions.getBoolean("ranks." + rank + "." + permission, false)) attachment.setPermission("munchysmp." + permission, true);
@@ -831,7 +831,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private static final String PLAYER_PERMS_PREFIX = "§5§lPlayer Permissions: §d";
     private final Map<UUID, UUID> staffPermTargets = new HashMap<>();
-    private static final List<String> EDITABLE_PERMS = List.of("admin", "mod", "staff", "rank", "helper");
+    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+");
     private void openStaffPermsHome(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, STAFF_PERMS_HOME);
         int slot = 0;
@@ -851,7 +851,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
     }
     private void openStaffPermsPlayer(Player staff, Player target) {
         staffPermTargets.put(staff.getUniqueId(), target.getUniqueId());
-        Inventory inv = Bukkit.createInventory(null, 27, PLAYER_PERMS_PREFIX + target.getName());
+        Inventory inv = Bukkit.createInventory(null, 54, PLAYER_PERMS_PREFIX + target.getName());
         for (int i = 0; i < EDITABLE_PERMS.size(); i++) {
             String perm = EDITABLE_PERMS.get(i);
             String key = "players." + target.getUniqueId() + "." + perm;
@@ -859,7 +859,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             boolean override = staffPermissions.contains(key);
             boolean enabled = override ? staffPermissions.getBoolean(key) : rankDefault;
             String state = override ? "Custom override" : "Rank default";
-            inv.setItem(10 + i, item(enabled ? Material.LIME_DYE : Material.GRAY_DYE,
+            inv.setItem(i, item(enabled ? Material.LIME_DYE : Material.GRAY_DYE,
                     (enabled ? "&a" : "&c") + perm.toUpperCase(Locale.ROOT),
                     "&7Permission: &fmunchysmp." + perm,
                     "&7Status: " + (enabled ? "&aON" : "&cOFF"),
