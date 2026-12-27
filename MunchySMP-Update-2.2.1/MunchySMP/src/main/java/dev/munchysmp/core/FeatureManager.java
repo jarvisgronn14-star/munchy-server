@@ -449,7 +449,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 return true;
             }
             case "setrank" -> {
-                if (!allowed(sender,"munchysmp.rank")) return true;
+                if (!allowedCommand(sender,cmd,"munchysmp.rank")) return true;
                 if (args.length<2) { sender.sendMessage("§e/setrank <player> <owner|dev|sradmin|admin|srmod|mod|srhelper|helper|pig+|media+|pig|media|prime|elite|vip>"); return true; }
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String rank=args[1].toLowerCase(Locale.ROOT);
                 if (!Set.of("owner","dev","sradmin","admin","srmod","mod","srhelper","helper","pig+","media+","pig","media","prime","elite","vip").contains(rank)) { sender.sendMessage("§cUnknown rank."); return true; }
@@ -493,9 +493,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 }
                 return true;
             }
-            case "vanish" -> { if(!allowed(sender,"munchysmp.staff"))return true;if(!(sender instanceof Player p))return true;boolean hide=vanished.add(p.getUniqueId());if(!hide)vanished.remove(p.getUniqueId());for(Player viewer:Bukkit.getOnlinePlayers())if(viewer!=p){if(hide)viewer.hidePlayer(plugin,p);else viewer.showPlayer(plugin,p);}p.sendMessage("§dVanish "+(hide?"§aenabled":"§cdisabled"));return true; }
+            case "vanish" -> { if(!allowedCommand(sender,cmd,"munchysmp.staff"))return true;if(!(sender instanceof Player p))return true;boolean hide=vanished.add(p.getUniqueId());if(!hide)vanished.remove(p.getUniqueId());for(Player viewer:Bukkit.getOnlinePlayers())if(viewer!=p){if(hide)viewer.hidePlayer(plugin,p);else viewer.showPlayer(plugin,p);}p.sendMessage("§dVanish "+(hide?"§aenabled":"§cdisabled"));return true; }
             case "freeze" -> { if(!allowedCommand(sender,cmd,"munchysmp.mod"))return true;if(args.length!=1){sender.sendMessage("§e/freeze <player>");return true;}Player t=Bukkit.getPlayerExact(args[0]);if(t==null){sender.sendMessage("§cPlayer not online.");return true;}frozen.add(t.getUniqueId());t.sendMessage("§cYou have been frozen by staff. Do not disconnect.");sender.sendMessage("§aFroze "+t.getName());return true; }
-            case "unfreeze" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t!=null){frozen.remove(t.getUniqueId());t.sendMessage("§aYou have been unfrozen.");}return true; }
+            case "unfreeze" -> { if(!allowedCommand(sender,cmd,"munchysmp.mod"))return true;if(args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t!=null){frozen.remove(t.getUniqueId());t.sendMessage("§aYou have been unfrozen.");}return true; }
             case "sus" -> { if(!allowedCommand(sender,cmd,"munchysmp.admin"))return true;if(args.length==0){sender.sendMessage("§dSuspicious players:");if(suspicious.isEmpty())sender.sendMessage("§7No players flagged.");for(var entry:suspicious.entrySet()){OfflinePlayer target=Bukkit.getOfflinePlayer(entry.getKey());sender.sendMessage("§e- "+target.getName()+" §7("+entry.getValue().size()+" flags) §f/sus "+target.getName());}return true;}if(args[0].equalsIgnoreCase("clear")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);suspicious.remove(target.getUniqueId());susData.set(target.getUniqueId().toString(),null);save(susData,susFile);sender.sendMessage("§aCleared flags.");return true;}if(args[0].equalsIgnoreCase("tp")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);if(sender instanceof Player p&&target.isOnline())p.teleport(target.getPlayer());else sender.sendMessage("§cPlayer is not online or you are console.");return true;}if(args[0].equalsIgnoreCase("review")&&args.length>1){OfflinePlayer target=Bukkit.getOfflinePlayer(args[1]);List<String> flags=suspicious.computeIfAbsent(target.getUniqueId(),k->new ArrayList<>());flags.add(System.currentTimeMillis()+": Reviewed by "+sender.getName());susData.set(target.getUniqueId().toString(),flags);save(susData,susFile);sender.sendMessage("§aMarked "+target.getName()+" as reviewed.");return true;}OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);sender.sendMessage("§dFlags for "+target.getName()+":");for(String flag:suspicious.getOrDefault(target.getUniqueId(),List.of()))sender.sendMessage("§7- "+flag);return true; }
             case "clientinfo" -> {
                 if(!allowedCommand(sender,cmd,"munchysmp.mod")) return true;
@@ -528,7 +528,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 return true;
             }
             case "ipban" -> {
-                if(!allowed(sender,"munchysmp.mod")) return true;
+                if(!allowedCommand(sender,cmd,"munchysmp.mod")) return true;
                 if(args.length<1){sender.sendMessage("§e/ipban <player> [reason]");return true;}
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);
                 if (isProtectedRank(target.getUniqueId())) { sender.sendMessage("§cOwner and Dev accounts cannot be IP-banned."); return true; }
@@ -552,7 +552,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             case "shop" -> { if(!(sender instanceof Player p))return true;openShop(p);return true; }
             case "blocks" -> { if(!(sender instanceof Player p))return true;openCategory(p,"Blocks");return true; }
             case "tabip" -> {
-                if(!allowed(sender,"munchysmp.owner"))return true;
+                if(!allowedCommand(sender,cmd,"munchysmp.owner"))return true;
                 if(args.length!=1){sender.sendMessage("§e/tabip <java-server-ip>");return true;}
                 String ip=args[0].trim();
                 if(ip.isBlank()||ip.length()>100||ip.contains(" ")) {sender.sendMessage("§cEnter a valid Java server address.");return true;}
@@ -860,7 +860,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private static final String PLAYER_PERMS_PREFIX = "§5§lPlayer Permissions: §d";
     private final Map<UUID, UUID> staffPermTargets = new HashMap<>();
-    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.clientinfo", "command.ipcheck", "command.ipban", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.tabip");
+    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.clientinfo", "command.ipcheck", "command.ipban", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.tabip", "command.ipban", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.sharddrill");
     private void openStaffPermsHome(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, STAFF_PERMS_HOME);
         int slot = 0;
