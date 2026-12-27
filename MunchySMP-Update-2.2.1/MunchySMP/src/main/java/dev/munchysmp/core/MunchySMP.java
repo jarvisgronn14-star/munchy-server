@@ -8,6 +8,7 @@ import java.io.File;
 
 public final class MunchySMP extends JavaPlugin {
     private EconomyManager economy;
+    private ServerNpcManager npcManager;
 
     @Override
     public void onEnable() {
@@ -51,6 +52,8 @@ public final class MunchySMP extends JavaPlugin {
         LeaderboardMenus leaderboards = new LeaderboardMenus(this);
         register("baltop", leaderboards);
         register("lead", leaderboards);
+        npcManager = new ServerNpcManager(this, leaderboards);
+        register("npc", npcManager);
         MenuCommand menu = new MenuCommand(this);
         register("menu", menu);
         getServer().getPluginManager().registerEvents(menu, this);
@@ -196,6 +199,7 @@ public final class MunchySMP extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (npcManager != null) npcManager.shutdown();
         if (economy != null) economy.save();
     }
 
