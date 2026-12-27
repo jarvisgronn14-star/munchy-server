@@ -361,7 +361,16 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private boolean afkCommand(CommandSender sender, String[] args) {
         if (!(sender instanceof Player p)) { sender.sendMessage(plugin.message("&cPlayers only.")); return true; }
-        String sub = args.length == 0 ? "toggle" : args[0].toLowerCase(Locale.ROOT);
+        String sub = args.length == 0 ? "go" : args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("go")) {
+            World world = Bukkit.getWorld(plugin.getConfig().getString("afk-spawn.world", ""));
+            if (world == null) { p.sendMessage(plugin.message("&cAFK spawn is not set. Use /afkset.")); return true; }
+            Location dest = new Location(world, plugin.getConfig().getDouble("afk-spawn.x"), plugin.getConfig().getDouble("afk-spawn.y"), plugin.getConfig().getDouble("afk-spawn.z"), (float)plugin.getConfig().getDouble("afk-spawn.yaw"), (float)plugin.getConfig().getDouble("afk-spawn.pitch"));
+            afk.add(p.getUniqueId()); resetAfkTimer(p.getUniqueId().toString());
+            p.teleportAsync(dest).thenAccept(ok -> Bukkit.getScheduler().runTask(plugin, () -> { if (ok && p.isOnline()) p.sendMessage(plugin.message("&dYou are now AFK. Stay inside the reward area to earn shards.")); }));
+            return true;
+        }
+        if (sub.equals("off")) { afk.remove(p.getUniqueId()); resetAfkTimer(p.getUniqueId().toString()); p.sendMessage(plugin.message("&eAFK mode disabled.")); return true; }
         if (sub.equals("pos1") || sub.equals("pos2")) {
             if (!allowed(sender, "munchysmp.admin")) return true;
             Location l = p.getLocation();
@@ -413,19 +422,26 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private void rewardAfkArea(Player p) {
         String id = p.getUniqueId().toString();
-        if (!afk.contains(p.getUniqueId()) || p.isDead() || p.getGameMode() != GameMode.SURVIVAL) {
+        if (!afk.contains(p.getUniqueId()) || p.isDead() || p.getGameMode() != GameMode.SURVIVAL) { resetAfkTimer(id); return; }
+        Location one = readAfkCorner("pos1"), two = readAfkCorner("pos2"), at = p.getLocation();
+        if (one == null || two == null || one.getWorld() != two.getWorld() || at.getWorld() != one.getWorld()
+                || at.getBlockX() < Math.min(one.getBlockX(), two.getBlockX()) || at.getBlockX() > Math.max(one.getBlockX(), two.getBlockX())
+                || at.getBlockY() < Math.min(one.getBlockY(), two.getBlockY()) || at.getBlockY() > Math.max(one.getBlockY(), two.getBlockY())
+                || at.getBlockZ() < Math.min(one.getBlockZ(), two.getBlockZ()) || at.getBlockZ() > Math.max(one.getBlockZ(), two.getBlockZ())) {
             resetAfkTimer(id);
+            p.sendActionBar(net.kyori.adventure.text.Component.text("§cEnter the AFK reward area to earn shards"));
             return;
         }
         long now = System.currentTimeMillis();
-        if (!afkShardData.contains(id)) { afkShardData.set(id, now); save(afkShardData, afkShardFile); return; }
+        if (!afkShardData.contains(id)) { afkShardData.set(id, now); save(afkShardData, afkShardFile); }
         long last = afkShardData.getLong(id);
+        long remaining = Math.max(0L, 60L - ((now - last) / 1000L));
+        p.sendActionBar(net.kyori.adventure.text.Component.text("§dAFK Reward: §f" + remaining + "s §7| §d+" + afkRate(p) + " shards"));
         if (now - last < 60_000L) return;
         long amount = afkRate(p);
         YamlConfiguration latestShards = YamlConfiguration.loadConfiguration(shardFile);
         long balance = latestShards.getLong(id, 0L);
-        latestShards.set(id, balance + amount);
-        save(latestShards, shardFile);
+        latestShards.set(id, balance + amount); save(latestShards, shardFile);
         afkShardData.set(id, now); save(afkShardData, afkShardFile);
         p.sendMessage(plugin.message("&dYou earned " + amount + " AFK shards! Total: " + MunchySMP.compactNumber(balance + amount)));
     }
@@ -625,6 +641,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 return true;
             }
             case "afk" -> { return afkCommand(sender, args); }
+            case "afkset" -> { if (!allowed(sender, "munchysmp.admin")) return true; if (!(sender instanceof Player p)) return true; Location l=p.getLocation(); plugin.getConfig().set("afk-spawn.world",l.getWorld().getName()); plugin.getConfig().set("afk-spawn.x",l.getX()); plugin.getConfig().set("afk-spawn.y",l.getY()); plugin.getConfig().set("afk-spawn.z",l.getZ()); plugin.getConfig().set("afk-spawn.yaw",l.getYaw()); plugin.getConfig().set("afk-spawn.pitch",l.getPitch()); plugin.saveConfig(); p.sendMessage(plugin.message("&aAFK teleport location set.")); return true; }
             case "spawn" -> { if(!(sender instanceof Player p))return true;if(args.length>0&&args[0].equalsIgnoreCase("addshulker")){if(!allowed(sender,"munchysmp.admin"))return true;String tier=args.length>1?args[1]:"common";rewardShulkers.tag(p,tier);return true;}World world=Bukkit.getWorlds().get(0);p.teleport(world.getSpawnLocation());p.sendMessage("§aTeleported to spawn. Staff can tag a filled shulker with /spawn addshulker.");return true; }
             case "sharddrill" -> { if(!allowed(sender,"munchysmp.admin"))return true;if(!(sender instanceof Player p))return true;ItemStack drill=new ItemStack(Material.NETHERITE_PICKAXE);ItemMeta meta=drill.getItemMeta();meta.setDisplayName("§5Shard Drill");meta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: 2500", "§dMunchySMP special tool"));meta.setUnbreakable(true);meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "shard_drill_damage"), PersistentDataType.INTEGER, 0);meta.addEnchant(Enchantment.EFFICIENCY,5,true);meta.addEnchant(Enchantment.UNBREAKING,3,true);drill.setItemMeta(meta);p.getInventory().addItem(drill);p.sendMessage("§aShard Drill given.");return true; }
             default -> { return false; }
