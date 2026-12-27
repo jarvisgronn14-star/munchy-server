@@ -4,9 +4,9 @@ import org.bukkit.*;import org.bukkit.block.ShulkerBox;import org.bukkit.entity.
 
 /** Filled shulker items can be tagged by staff and used as choose-one reward boxes. */
 public final class RewardShulkerManager implements Listener {
- private final MunchySMP plugin;private final CrateManager crates;private final NamespacedKey rewardKey,indexKey;private final Map<UUID,Integer> selected=new HashMap<>();private final Map<UUID,ItemStack> previewBoxes=new HashMap<>();private static final String PREVIEW="§5§lSpawn Reward Shulker",CONFIRM="§5§lConfirm Shulker Reward";
- public RewardShulkerManager(MunchySMP p,CrateManager crates){plugin=p;this.crates=crates;rewardKey=new NamespacedKey(p,"munchy_reward_shulker");indexKey=new NamespacedKey(p,"munchy_reward_slot");Bukkit.getPluginManager().registerEvents(this,p);}
- public boolean tag(Player p){ItemStack held=p.getInventory().getItemInMainHand();if(held==null||!held.getType().name().endsWith("SHULKER_BOX")||!(held.getItemMeta() instanceof BlockStateMeta meta)){p.sendMessage("§cHold a filled shulker box first.");return false;}meta.getPersistentDataContainer().set(rewardKey,PersistentDataType.BYTE,(byte)1);List<String> lore=meta.hasLore()?new ArrayList<>(meta.getLore()):new ArrayList<>();lore.add("§dSpawn reward box");lore.add("§7Right-click to preview and choose one reward.");meta.setLore(lore);held.setItemMeta(meta);p.sendMessage("§aThis shulker is now a choose-one reward box.");return true;}
+ private final MunchySMP plugin;private final CrateManager crates;private final NamespacedKey rewardKey,indexKey,tierKey;private final Map<UUID,Integer> selected=new HashMap<>();private final Map<UUID,ItemStack> previewBoxes=new HashMap<>();private static final String PREVIEW="§5§lSpawn Reward Shulker",CONFIRM="§5§lConfirm Shulker Reward";
+ public RewardShulkerManager(MunchySMP p,CrateManager crates){plugin=p;this.crates=crates;rewardKey=new NamespacedKey(p,"munchy_reward_shulker");indexKey=new NamespacedKey(p,"munchy_reward_slot");tierKey=new NamespacedKey(p,"munchy_reward_tier");Bukkit.getPluginManager().registerEvents(this,p);}
+ public boolean tag(Player p,String tier){String selectedTier=tier==null?"common":tier.toLowerCase(Locale.ROOT);if(!Set.of("common","gold","mythic","amethyst").contains(selectedTier)){p.sendMessage("§cChoose common, gold, mythic, or amethyst.");return false;}ItemStack held=p.getInventory().getItemInMainHand();if(held==null||!held.getType().name().endsWith("SHULKER_BOX")||!(held.getItemMeta() instanceof BlockStateMeta meta)){p.sendMessage("§cHold a filled shulker box first.");return false;}meta.getPersistentDataContainer().set(rewardKey,PersistentDataType.BYTE,(byte)1);\n   String tier=box.getPersistentDataContainer().get(tierKey,PersistentDataType.STRING);if(tier!=null)meta.getPersistentDataContainer().set(tierKey,PersistentDataType.STRING,tier);meta.getPersistentDataContainer().set(tierKey,PersistentDataType.STRING,selectedTier);List<String> lore=meta.hasLore()?new ArrayList<>(meta.getLore()):new ArrayList<>();lore.removeIf(line->line.startsWith("§dSpawn reward box")||line.startsWith("§7Crate type:"));lore.add("§dSpawn reward box");lore.add("§7Crate type: §f"+selectedTier.toUpperCase(Locale.ROOT));lore.add("§7Place and right-click to open this crate.");meta.setLore(lore);held.setItemMeta(meta);p.sendMessage("§aTagged this shulker as a §d"+selectedTier.toUpperCase(Locale.ROOT)+" §acrate. Place and right-click it to open that crate.");return true;}
  @EventHandler(priority=EventPriority.HIGHEST) public void interact(PlayerInteractEvent e){
   if(e.getHand()!=org.bukkit.inventory.EquipmentSlot.HAND||e.getAction()!=Action.RIGHT_CLICK_BLOCK)return;
   if(e.getClickedBlock()==null)return;
@@ -14,7 +14,7 @@ public final class RewardShulkerManager implements Listener {
   if(!(state instanceof ShulkerBox box))return;
   if(box.getPersistentDataContainer().has(rewardKey,PersistentDataType.BYTE)){
    e.setCancelled(true);
-   crates.open(e.getPlayer());
+   String tier=box.getPersistentDataContainer().get(tierKey,PersistentDataType.STRING);crates.openTier(e.getPlayer(),tier==null?"common":tier);
   }
  }
  @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void place(org.bukkit.event.block.BlockPlaceEvent e){
