@@ -144,6 +144,28 @@ public final class LeaderboardMenus implements CommandExecutor, Listener {
         viewer.openInventory(inv);
     }
 
+    public List<String> topEntries(String type, int limit) {
+        List<OfflinePlayer> players = new ArrayList<>(Arrays.asList(Bukkit.getOfflinePlayers()));
+        players.removeIf(p -> !p.isOnline() && !p.hasPlayedBefore());
+        YamlConfiguration shardSnapshot = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "shards.yml"));
+        Map<UUID, Double> values = new HashMap<>();
+        for (OfflinePlayer player : players) {
+            values.put(player.getUniqueId(), value(player, type, statsData, shardSnapshot));
+        }
+        players.sort((left, right) -> Double.compare(
+                values.getOrDefault(right.getUniqueId(), 0d),
+                values.getOrDefault(left.getUniqueId(), 0d)));
+        List<String> lines = new ArrayList<>();
+        int shown = Math.min(Math.max(0, limit), players.size());
+        for (int i = 0; i < shown; i++) {
+            OfflinePlayer target = players.get(i);
+            String name = target.getName() == null ? "Unknown" : target.getName();
+            lines.add("§e#" + (i + 1) + " §f" + name + " §8» §a"
+                    + formatted(type, values.getOrDefault(target.getUniqueId(), 0d)));
+        }
+        return lines;
+    }
+
     private String label(String type) {
         return switch (type) {
             case "money" -> "Money";
