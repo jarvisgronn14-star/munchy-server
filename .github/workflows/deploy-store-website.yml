@@ -1,3 +1,4 @@
+# Re-trigger GitHub Pages deployment after the repository transfer.
 name: Deploy MunchySMP Store Website
 
 on:
