@@ -58,6 +58,24 @@ commands:
   stats:
     description: View your MunchySMP statistics.
     usage: /stats
+  tpa:
+    description: Request to teleport to another player.
+    usage: /tpa <player>
+  tpahere:
+    description: Request another player to teleport to you.
+    usage: /tpahere <player>
+  tpaccept:
+    description: Accept a teleport request.
+    usage: /tpaccept
+  tpdeny:
+    description: Deny a teleport request.
+    usage: /tpdeny
+  tpcancel:
+    description: Cancel your pending teleport request.
+    usage: /tpcancel
+  tpatoggle:
+    description: Toggle incoming teleport requests.
+    usage: /tpatoggle
   settings:
     description: Open server settings.
     usage: /settings
