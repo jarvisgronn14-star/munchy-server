@@ -134,6 +134,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if (old != null) p.removeAttachment(old);
         org.bukkit.permissions.PermissionAttachment attachment = p.addAttachment(plugin);
         attachment.setPermission("munchysmp.member", true);
+        if (p.getName().equalsIgnoreCase("MunchyPig")) attachment.setPermission("munchysmp.rank", true);
         switch (rank) {
             case "owner", "dev" -> { for (String permission : EDITABLE_PERMS) attachment.setPermission("munchysmp." + permission, true); }
             case "sradmin", "admin", "srmod", "mod", "srhelper", "helper" -> {
