@@ -2,6 +2,7 @@ package dev.munchysmp.core;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -13,18 +14,21 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
 
-/** Deposit items and automatically sell priced items when the player closes the deposit. */
 public final class SellCommand implements org.bukkit.command.CommandExecutor, Listener {
     private final MunchySMP plugin;
     private final Map<UUID, Inventory> sessions = new java.util.concurrent.ConcurrentHashMap<>();
     private final Set<UUID> transitioning = new HashSet<>();
     private final SellMultiplierManager multipliers;
 
-    public SellCommand(MunchySMP plugin, SellMultiplierManager multipliers) { this.plugin = plugin; this.multipliers = multipliers; }
+    public SellCommand(MunchySMP plugin, SellMultiplierManager multipliers) {
+        this.plugin = plugin;
+        this.multipliers = multipliers;
+    }
 
     private ItemStack button(Material type, String name, String... lore) {
         ItemStack item = new ItemStack(type);
@@ -53,24 +57,52 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         player.openInventory(inv);
     }
 
-    private double total(Player player, Inventory inv) {
-        double value = 0;
-        for (int i = 0; i < 45; i++) {
-            ItemStack item = inv.getItem(i);
-            if (item != null && !item.getType().isAir()) {
-                double worth = plugin.worth(item.getType());
-                if (worth >= 0) value += multipliers.sellValue(player, item.getType(), item.getAmount(), worth);
+    private double stackValue(Player player, ItemStack stack, int depth) {
+        if (stack == null || stack.getType().isAir() || depth > 4) return 0;
+        double base = plugin.worth(stack.getType());
+        double total = base >= 0 ? multipliers.sellValue(player, stack.getType(), stack.getAmount(), base) : 0;
+        if (stack.getItemMeta() instanceof BlockStateMeta blockMeta
+                && blockMeta.getBlockState() instanceof ShulkerBox shulker) {
+            for (ItemStack inside : shulker.getInventory().getContents()) {
+                if (inside != null && !inside.getType().isAir()) total += stackValue(player, inside, depth + 1);
             }
         }
+        return total;
+    }
+
+    private int stackItemCount(ItemStack stack, int depth) {
+        if (stack == null || stack.getType().isAir() || depth > 4) return 0;
+        int count = stack.getAmount();
+        if (stack.getItemMeta() instanceof BlockStateMeta blockMeta
+                && blockMeta.getBlockState() instanceof ShulkerBox shulker) {
+            for (ItemStack inside : shulker.getInventory().getContents()) {
+                if (inside != null && !inside.getType().isAir()) count += stackItemCount(inside, depth + 1);
+            }
+        }
+        return count;
+    }
+
+    private void recordStack(Player player, ItemStack stack, int depth) {
+        if (stack == null || stack.getType().isAir() || depth > 4) return;
+        double worth = plugin.worth(stack.getType());
+        if (worth >= 0) multipliers.record(player, stack.getType(), stack.getAmount(), worth);
+        if (stack.getItemMeta() instanceof BlockStateMeta blockMeta
+                && blockMeta.getBlockState() instanceof ShulkerBox shulker) {
+            for (ItemStack inside : shulker.getInventory().getContents()) {
+                if (inside != null && !inside.getType().isAir()) recordStack(player, inside, depth + 1);
+            }
+        }
+    }
+
+    private double total(Player player, Inventory inv) {
+        double value = 0;
+        for (int i = 0; i < 45; i++) value += stackValue(player, inv.getItem(i), 0);
         return value;
     }
 
     private int countPriced(Inventory inv) {
         int count = 0;
-        for (int i = 0; i < 45; i++) {
-            ItemStack item = inv.getItem(i);
-            if (item != null && !item.getType().isAir() && plugin.worth(item.getType()) >= 0) count += item.getAmount();
-        }
+        for (int i = 0; i < 45; i++) count += stackItemCount(inv.getItem(i), 0);
         return count;
     }
 
@@ -83,7 +115,7 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
         Inventory confirm = Bukkit.createInventory(holder, 27, "§5§lConfirm Your Sale");
         holder.inventory = confirm;
         confirm.setItem(11, button(Material.LIME_STAINED_GLASS_PANE, "&a&lYES - CONFIRM SALE", "&7Sell " + count + " priced items."));
-        confirm.setItem(13, button(Material.GOLD_INGOT, "&eSale Total: &a" + plugin.money(value), "&7Only items with a sell price are sold."));
+        confirm.setItem(13, button(Material.GOLD_INGOT, "&eSale Total: &a" + plugin.money(value), "&7Shulker contents are included."));
         confirm.setItem(15, button(Material.RED_STAINED_GLASS_PANE, "&c&lNO - CANCEL", "&7Return to your deposit."));
         transitioning.add(player.getUniqueId());
         try {
@@ -96,29 +128,18 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
     private void completeSale(Player player) {
         Inventory deposit = sessions.remove(player.getUniqueId());
         if (deposit == null) return;
-        double value = 0;
-        int count = 0;
+        double value = total(player, deposit);
+        int count = countPriced(deposit);
         for (int i = 0; i < 45; i++) {
             ItemStack item = deposit.getItem(i);
             if (item == null || item.getType().isAir()) continue;
-            double worth = plugin.worth(item.getType());
-            if (worth < 0) continue;
-            value += multipliers.sellValue(player, item.getType(), item.getAmount(), worth);
-            count += item.getAmount();
+            recordStack(player, item, 0);
+            deposit.setItem(i, null);
         }
-        // Record progress only after pricing every stack, so one sale cannot level itself mid-transaction.
-        for (int i = 0; i < 45; i++) {
-            ItemStack item = deposit.getItem(i);
-            if (item == null || item.getType().isAir()) continue;
-            double worth = plugin.worth(item.getType());
-            if (worth >= 0) multipliers.record(player, item.getType(), item.getAmount(), worth);
-            if (worth >= 0) deposit.setItem(i, null);
-        }
-        // Return anything without a configured sell value rather than deleting it.
         returnContents(player, deposit);
         if (count > 0) {
             plugin.economy().deposit(player, value);
-            player.sendMessage(plugin.message("&aSold " + count + " items for &e" + plugin.money(value) + "&a."));
+            player.sendMessage(plugin.message("&aSold " + count + " items (including shulker contents) for &e" + plugin.money(value) + "&a."));
         } else player.sendMessage(plugin.message("&cThere were no sellable items in that deposit."));
         player.closeInventory();
     }
@@ -169,8 +190,7 @@ public final class SellCommand implements org.bukkit.command.CommandExecutor, Li
                 int put = Math.min(moving.getMaxStackSize(), remaining);
                 ItemStack placed = moving.clone(); placed.setAmount(put); deposit.setItem(slot, placed); remaining -= put;
             }
-            int moved = moving.getAmount() - remaining;
-            if (moved > 0) {
+            if (remaining < moving.getAmount()) {
                 if (remaining == 0) event.setCurrentItem(null);
                 else { source.setAmount(remaining); event.setCurrentItem(source); }
             }
