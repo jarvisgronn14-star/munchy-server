@@ -80,7 +80,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             try { long expiry = muteSection.getLong(key); if (expiry > System.currentTimeMillis()) mutedUntil.put(UUID.fromString(key), expiry); } catch (IllegalArgumentException ignored) { }
         }
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player online : Bukkit.getOnlinePlayers()) { grantHourlyKey(online); updateScoreboard(online); rewardAfkArea(online); } }, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player online : Bukkit.getOnlinePlayers()) { grantHourlyKey(online); updateScoreboard(online); rewardAfkArea(online); updatePlayerListName(online); } }, 20L, 20L);
     }
 
     private YamlConfiguration load(File f) {
@@ -105,8 +105,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
         attachments.put(p.getUniqueId(), attachment);
         // Permissions are granted by rank-specific permission nodes in plugin.yml; OP remains independently powerful.
-        p.setDisplayName(p.getName());
-        p.setPlayerListName(MunchySMP.color(switch(rank.toLowerCase(Locale.ROOT)) { case "owner" -> "&4[OWNER] "; case "admin" -> "&c[ADMIN] "; case "moderator", "mod" -> "&5[MOD] "; case "helper" -> "&a[HELPER] "; default -> "&7"; }) + p.getName());
+        p.setDisplayName("§f" + p.getName());
+        updatePlayerListName(p);
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
@@ -129,6 +129,36 @@ public final class FeatureManager implements CommandExecutor, Listener {
             hourlyData.set(key, hour); save(hourlyData, hourlyFile);
         }
     }
+    private String rankPrefix(String rank) {
+        return switch (rank.toLowerCase(Locale.ROOT)) {
+            case "owner" -> "§4[OWNER] ";
+            case "admin" -> "§c[ADMIN] ";
+            case "moderator", "mod" -> "§5[MOD] ";
+            case "helper" -> "§a[HELPER] ";
+            case "vip" -> "§6[VIP] ";
+            case "elite" -> "§b[ELITE] ";
+            case "prime" -> "§d[PRIME] ";
+            case "pig" -> "§e[PIG] ";
+            case "pig+" -> "§6[PIG+] ";
+            default -> "§7";
+        };
+    }
+
+    private void updatePlayerListName(Player p) {
+        String rank = ranks.getOrDefault(p.getUniqueId(), "default");
+        p.setPlayerListName(rankPrefix(rank) + "§f" + p.getName() + " §8(" + p.getPing() + "ms)");
+        p.setDisplayName("§f" + p.getName());
+    }
+
+    private String currentRegion(Player p) {
+        return switch (p.getWorld().getEnvironment()) {
+            case NORMAL -> "Overworld";
+            case NETHER -> "Nether";
+            case THE_END -> "The End";
+            default -> p.getWorld().getName();
+        };
+    }
+
     private void updateScoreboard(Player p) {
         Scoreboard board = scoreboards.computeIfAbsent(p.getUniqueId(), id -> Bukkit.getScoreboardManager().getNewScoreboard());
         Objective objective = board.getObjective("munchy");
@@ -138,13 +168,31 @@ public final class FeatureManager implements CommandExecutor, Listener {
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
         long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
         String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
-        objective.getScore("§dMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(7);
-        objective.getScore("§dShards: §f"+currentShards(p)).setScore(6);
-        objective.getScore("§cKills: §f"+kills).setScore(5);
-        objective.getScore("§cDeaths: §f"+deaths).setScore(4);
-        objective.getScore("§aPlaytime: §f"+playtime).setScore(3);
-        objective.getScore("§fOnline: §f"+Bukkit.getOnlinePlayers().size()).setScore(2);
+        objective.getScore("§dMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(13);
+        objective.getScore(" ").setScore(12);
+        objective.getScore("§dShards: §f"+currentShards(p)).setScore(11);
+        objective.getScore("  ").setScore(10);
+        objective.getScore("§cKills: §f"+kills).setScore(9);
+        objective.getScore("   ").setScore(8);
+        objective.getScore("§cDeaths: §f"+deaths).setScore(7);
+        objective.getScore("    ").setScore(6);
+        objective.getScore("§aPlaytime: §f"+playtime).setScore(5);
+        objective.getScore("     ").setScore(4);
+        objective.getScore("§bPing: §f"+p.getPing()+"ms").setScore(3);
+        objective.getScore("§bRegion: §f"+currentRegion(p)).setScore(2);
         objective.getScore("§7Status: "+(afk.contains(p.getUniqueId())?"§cAFK":"§aActive")).setScore(1);
+
+        Objective below = board.getObjective("moneytag");
+        if (below == null) below = board.registerNewObjective("moneytag", Criteria.DUMMY, "§f$");
+        below.setDisplaySlot(DisplaySlot.BELOW_NAME);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            String teamName = "r" + online.getUniqueId().toString().replace("-", "").substring(0, 15);
+            Team team = board.getTeam(teamName);
+            if (team == null) team = board.registerNewTeam(teamName);
+            team.setPrefix(rankPrefix(ranks.getOrDefault(online.getUniqueId(), "default")));
+            if (!team.hasEntry(online.getName())) team.addEntry(online.getName());
+            below.getScore(online.getName()).setScore((int)Math.max(0, Math.min(Integer.MAX_VALUE, Math.round(plugin.economy().balance(online)))));
+        }
         p.setScoreboard(board);
     }
 
@@ -250,6 +298,28 @@ public final class FeatureManager implements CommandExecutor, Listener {
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String cmd=command.getName().toLowerCase(Locale.ROOT);
         switch (cmd) {
+            case "remove" -> {
+                if (!allowed(sender, "munchysmp.admin")) return true;
+                if (args.length != 3 || !args[0].equalsIgnoreCase("keyall")) {
+                    sender.sendMessage("§e/remove keyall <player> <crate>");
+                    return true;
+                }
+                OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+                if (target.getUniqueId() == null) { sender.sendMessage("§cPlayer not found."); return true; }
+                String tier = args[2].toLowerCase(Locale.ROOT).replace("_crate", "").replace("_key", "");
+                if (!Set.of("common", "gold", "mythic", "amethyst").contains(tier)) {
+                    sender.sendMessage("§cCrate must be common, gold, mythic, or amethyst.");
+                    return true;
+                }
+                File keysFile = new File(plugin.getDataFolder(), "crate-keys.yml");
+                YamlConfiguration keysData = YamlConfiguration.loadConfiguration(keysFile);
+                String path = target.getUniqueId() + "." + tier;
+                int removed = keysData.getInt(path, 0);
+                keysData.set(path, 0);
+                save(keysData, keysFile);
+                sender.sendMessage("§aRemoved " + removed + " " + tier + " crate key(s) from " + target.getName() + ".");
+                return true;
+            }
             case "setrank" -> {
                 if (!allowed(sender,"munchysmp.rank")) return true;
                 if (args.length<2) { sender.sendMessage("§e/setrank <player> <owner|admin|moderator|helper|default>"); return true; }
