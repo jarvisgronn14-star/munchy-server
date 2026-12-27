@@ -45,6 +45,7 @@ worth:
   iron_ingot: 2.00
   gold_ingot: 3.00
   diamond: 15.00
+  emerald_block: 100.00
 
 # Additional survival systems
 auction:
