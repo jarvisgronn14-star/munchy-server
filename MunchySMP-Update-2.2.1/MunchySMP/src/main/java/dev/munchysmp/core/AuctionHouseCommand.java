@@ -63,13 +63,13 @@ public final class AuctionHouseCommand implements CommandExecutor, TabCompleter,
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("list")) { openGui(player); return true; }
         if (args[0].equalsIgnoreCase("sell")) {
-            if (args.length != 2) {
-                player.sendMessage(plugin.message("&eUsage: &f/ah sell <price>"));
+            if (args.length < 2) {
+                player.sendMessage(plugin.message("&eUsage: &f/ah sell <price> (examples: 1000, 1k, 1M, 1B, 1T)"));
                 return true;
             }
             double price;
-            try { price = Double.parseDouble(args[1]); }
-            catch (NumberFormatException e) { player.sendMessage(plugin.message("&cEnter a valid price.")); return true; }
+            try { price = parsePrice(args, 1); }
+            catch (NumberFormatException e) { player.sendMessage(plugin.message("&cEnter a valid price, such as 1000, 1k, 1 million, 1M, 1 billion, 1B, 1 trillion or 1T.")); return true; }
             ItemStack hand = player.getInventory().getItemInMainHand();
             if (hand.getType().isAir() || !Double.isFinite(price) || price <= 0) {
                 player.sendMessage(plugin.message("&cHold an item and enter a price above zero."));
@@ -179,6 +179,22 @@ public final class AuctionHouseCommand implements CommandExecutor, TabCompleter,
     }
 
 
+
+    private double parsePrice(String[] args, int start) {
+        String input = String.join("", Arrays.copyOfRange(args, start, args.length))
+                .replace(",", "").replace("_", "").trim().toLowerCase(Locale.ROOT);
+        double multiplier = 1.0;
+        if (input.endsWith("trillion")) { multiplier = 1_000_000_000_000d; input = input.substring(0, input.length() - 8); }
+        else if (input.endsWith("billion")) { multiplier = 1_000_000_000d; input = input.substring(0, input.length() - 7); }
+        else if (input.endsWith("million")) { multiplier = 1_000_000d; input = input.substring(0, input.length() - 7); }
+        else if (input.endsWith("k")) { multiplier = 1_000d; input = input.substring(0, input.length() - 1); }
+        else if (input.endsWith("m")) { multiplier = 1_000_000d; input = input.substring(0, input.length() - 1); }
+        else if (input.endsWith("b")) { multiplier = 1_000_000_000d; input = input.substring(0, input.length() - 1); }
+        else if (input.endsWith("t")) { multiplier = 1_000_000_000_000d; input = input.substring(0, input.length() - 1); }
+        double value = Double.parseDouble(input) * multiplier;
+        if (!Double.isFinite(value)) throw new NumberFormatException("Price is not finite");
+        return value;
+    }
 
     private Map<String, Object> listingToMap(ConfigurationSection section) {
         Map<String, Object> values = new HashMap<>();
