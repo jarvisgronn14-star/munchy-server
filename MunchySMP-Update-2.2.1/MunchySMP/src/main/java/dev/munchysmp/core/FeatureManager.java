@@ -183,8 +183,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
             }
         }
         attachments.put(p.getUniqueId(), attachment);
-        p.setDisplayName(rankPrefix(p) + p.getName());
-        p.setPlayerListName(rankPrefix(p) + p.getName());
+        p.setDisplayName(rankPrefix(p) + "§f" + p.getName());
+        p.setPlayerListName(rankPrefix(p) + "§f" + p.getName() + " §8(" + p.getPing() + "ms)");
         p.setPlayerListOrder(rankOrder(rank));
         updateTab(p);
     }
@@ -241,7 +241,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             plugin.saveConfig();
         }
         String ip = plugin.getConfig().getString("tab.java-ip", "munchysmp.falixsrv.me");
-        p.setPlayerListName(rankPrefix(p) + p.getName());
+        p.setPlayerListName(rankPrefix(p) + "§f" + p.getName() + " §8(" + p.getPing() + "ms)");
         p.setPlayerListHeaderFooter(
                 MunchySMP.color("&f&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
                 ""
@@ -339,6 +339,15 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 ? String.format(Locale.US, "%dh %02dm %02ds", hours, minutes, secs)
                 : String.format(Locale.US, "%dm %02ds", minutes, secs);
     }
+    private String currentRegion(Player player) {
+        return switch (player.getWorld().getEnvironment()) {
+            case NORMAL -> "Overworld";
+            case NETHER -> "Nether";
+            case THE_END -> "The End";
+            default -> player.getWorld().getName();
+        };
+    }
+
     private void updateScoreboard(Player p) {
         Scoreboard board = scoreboards.computeIfAbsent(p.getUniqueId(), id -> Bukkit.getScoreboardManager().getNewScoreboard());
         Objective objective = board.getObjective("munchy");
@@ -349,13 +358,34 @@ public final class FeatureManager implements CommandExecutor, Listener {
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
         long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
         String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
-        objective.getScore("§a$ §fMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(12);
-        objective.getScore("§d✦ §fShards: §f"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
-        objective.getScore("§b⚔ §fKills: §f"+Integer.toString(kills)).setScore(10);
-        objective.getScore("§c☠ §fDeaths: §f"+Integer.toString(deaths)).setScore(9);
+        objective.getScore("§a$ §fMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(16);
+        objective.getScore("§0").setScore(15);
+        objective.getScore("§d✦ §fShards: §f"+MunchySMP.compactNumber(currentShards(p))).setScore(14);
+        objective.getScore("§1").setScore(13);
+        objective.getScore("§b⚔ §fKills: §f"+kills).setScore(12);
+        objective.getScore("§2").setScore(11);
+        objective.getScore("§c☠ §fDeaths: §f"+deaths).setScore(10);
+        objective.getScore("§3").setScore(9);
         objective.getScore("§e🔑 §fKeyall: §f"+keyallCountdown()).setScore(8);
-        objective.getScore("§6◷ §fPlaytime: §f"+playtime).setScore(7);
-        
+        objective.getScore("§4").setScore(7);
+        objective.getScore("§6◷ §fPlaytime: §f"+playtime).setScore(6);
+        objective.getScore("§5").setScore(5);
+        objective.getScore("§bPing: §f"+p.getPing()+"ms").setScore(4);
+        objective.getScore("§bRegion: §f"+currentRegion(p)).setScore(3);
+
+        Objective moneyBelow = board.getObjective("moneytag");
+        if (moneyBelow == null) moneyBelow = board.registerNewObjective("moneytag", Criteria.DUMMY, "§f$");
+        moneyBelow.setDisplaySlot(DisplaySlot.BELOW_NAME);
+        moneyBelow.numberFormat(NumberFormat.blank());
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            String teamId = "p" + online.getUniqueId().toString().replace("-", "").substring(0, 15);
+            Team team = board.getTeam(teamId);
+            if (team == null) team = board.registerNewTeam(teamId);
+            team.setPrefix(rankPrefix(online));
+            if (!team.hasEntry(online.getName())) team.addEntry(online.getName());
+            moneyBelow.getScore(online.getName()).setScore((int)Math.max(0, Math.min(Integer.MAX_VALUE,
+                    Math.round(plugin.economy().balance(online)))));
+        }
         p.setScoreboard(board);
     }
 
@@ -511,6 +541,27 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 if (!isOwnerOrDev(sender)) { sender.sendMessage("§cOnly Owner and Dev can manage staff permissions."); return true; }
                 if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
                 openStaffPermsHome(p);
+                return true;
+            }
+            case "remove" -> {
+                if (!isOwnerOrDev(sender)) { sender.sendMessage("§cOnly Owner and Dev can remove crate keys."); return true; }
+                if (args.length != 3 || !args[0].equalsIgnoreCase("keyall")) {
+                    sender.sendMessage("§e/remove keyall <player> <crate>");
+                    return true;
+                }
+                OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+                String tier = args[2].toLowerCase(Locale.ROOT).replace("_crate", "").replace("_key", "");
+                if (!Set.of("common", "gold", "mythic", "amethyst").contains(tier)) {
+                    sender.sendMessage("§cCrate must be common, gold, mythic, or amethyst.");
+                    return true;
+                }
+                File crateFile = new File(plugin.getDataFolder(), "crate-keys.yml");
+                YamlConfiguration crateData = YamlConfiguration.loadConfiguration(crateFile);
+                String keyPath = target.getUniqueId() + "." + tier;
+                int removed = crateData.getInt(keyPath, 0);
+                crateData.set(keyPath, 0);
+                save(crateData, crateFile);
+                sender.sendMessage("§aRemoved " + removed + " " + tier + " crate key(s) from " + target.getName() + ".");
                 return true;
             }
             case "setrank" -> {
@@ -1239,5 +1290,84 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
     }
 
-    @EventHandler public void onDrillBreak(BlockBreakEvent e){Player p=e.getPlayer();if(e.isCancelled()||drilling.contains(p.getUniqueId()))return;ItemStack tool=p.getInventory().getItemInMainHand();if(tool.getType()!=Material.NETHERITE_PICKAXE||!tool.hasItemMeta()||!"§5Shard Drill".equals(tool.getItemMeta().getDisplayName()))return;Block origin=e.getBlock();if(origin.getType().isAir()||origin.getType().getHardness()<0)return;drilling.add(p.getUniqueId());e.setDropItems(true);int damage=1;Vector direction=p.getLocation().getDirection();boolean xAxis=Math.abs(direction.getX())>Math.abs(direction.getZ());for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){if(a==0&&b==0)continue;Block block=origin.getRelative(xAxis?a: b, xAxis?b:0, xAxis?0:a);if(block.getType().isAir()||block.getType().getHardness()<0||block.getState() instanceof org.bukkit.inventory.InventoryHolder||block.getType().name().contains("SPAWNER"))continue;BlockBreakEvent extra=new BlockBreakEvent(block,p);Bukkit.getPluginManager().callEvent(extra);if(!extra.isCancelled()){block.breakNaturally(tool);damage++;}}ItemMeta drillMeta=tool.getItemMeta();NamespacedKey drillKey=new NamespacedKey(plugin, "shard_drill_damage");int used=drillMeta.getPersistentDataContainer().getOrDefault(drillKey, PersistentDataType.INTEGER, 0)+damage; if(used>=2500){p.getInventory().setItemInMainHand(null);p.playSound(p.getLocation(),Sound.ENTITY_ITEM_BREAK,1,1);}else{drillMeta.getPersistentDataContainer().set(drillKey,PersistentDataType.INTEGER,used);drillMeta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: "+(2500-used)+"/2500", "§dMunchySMP special tool"));tool.setItemMeta(drillMeta);}p.spawnParticle(Particle.PORTAL,origin.getLocation().add(.5,.5,.5),12,.3,.3,.3,.05);drilling.remove(p.getUniqueId());}
+    private void dropDrillItems(Location location, ItemStack stack) {
+        int remaining = stack.getAmount();
+        for (org.bukkit.entity.Entity entity : location.getWorld().getNearbyEntities(location, 2.5, 2.5, 2.5)) {
+            if (!(entity instanceof org.bukkit.entity.Item item)) continue;
+            ItemStack existing = item.getItemStack();
+            if (!existing.isSimilar(stack) || existing.getAmount() >= existing.getMaxStackSize()) continue;
+            int moved = Math.min(remaining, existing.getMaxStackSize() - existing.getAmount());
+            existing.setAmount(existing.getAmount() + moved);
+            item.setItemStack(existing);
+            remaining -= moved;
+            if (remaining <= 0) return;
+        }
+        while (remaining > 0) {
+            int amount = Math.min(stack.getMaxStackSize(), remaining);
+            ItemStack part = stack.clone();
+            part.setAmount(amount);
+            location.getWorld().dropItemNaturally(location, part);
+            remaining -= amount;
+        }
+    }
+
+    @EventHandler public void onDrillBreak(BlockBreakEvent e) {
+        Player p = e.getPlayer();
+        if (e.isCancelled() || drilling.contains(p.getUniqueId())) return;
+        ItemStack tool = p.getInventory().getItemInMainHand();
+        if (tool.getType() != Material.NETHERITE_PICKAXE || !tool.hasItemMeta()
+                || !"§5Shard Drill".equals(tool.getItemMeta().getDisplayName())) return;
+        Block origin = e.getBlock();
+        if (origin.getType().isAir() || origin.getType().getHardness() < 0) return;
+
+        drilling.add(p.getUniqueId());
+        try {
+            e.setDropItems(false);
+            Location originDrop = origin.getLocation().add(0.5, 0.5, 0.5);
+            for (ItemStack drop : origin.getDrops(tool)) {
+                if (drop != null && !drop.getType().isAir() && drop.getAmount() > 0) dropDrillItems(originDrop, drop);
+            }
+
+            int damage = 1;
+            // The drill always clears the horizontal X/Z plane, never a wall-facing plane.
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    if (x == 0 && z == 0) continue;
+                    Block block = origin.getRelative(x, 0, z);
+                    if (block.getType().isAir() || block.getType().getHardness() < 0
+                            || block.getState() instanceof InventoryHolder || block.getType().name().contains("SPAWNER")) continue;
+                    BlockBreakEvent extra = new BlockBreakEvent(block, p);
+                    Bukkit.getPluginManager().callEvent(extra);
+                    if (extra.isCancelled() || block.getType().isAir()) continue;
+                    if (extra.isDropItems()) {
+                        Location at = block.getLocation().add(0.5, 0.5, 0.5);
+                        for (ItemStack drop : block.getDrops(tool)) {
+                            if (drop != null && !drop.getType().isAir() && drop.getAmount() > 0) dropDrillItems(at, drop);
+                        }
+                    }
+                    int exp = extra.getExpToDrop();
+                    block.setType(Material.AIR, false);
+                    if (exp > 0) block.getWorld().spawn(block.getLocation().add(0.5, 0.5, 0.5),
+                            org.bukkit.entity.ExperienceOrb.class).setExperience(exp);
+                    damage++;
+                }
+            }
+
+            ItemMeta drillMeta = tool.getItemMeta();
+            NamespacedKey drillKey = new NamespacedKey(plugin, "shard_drill_damage");
+            int used = drillMeta.getPersistentDataContainer().getOrDefault(drillKey, PersistentDataType.INTEGER, 0) + damage;
+            if (used >= 2500) {
+                p.getInventory().setItemInMainHand(null);
+                p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1, 1);
+                p.sendMessage("§cYour shard drill has broken.");
+            } else {
+                drillMeta.getPersistentDataContainer().set(drillKey, PersistentDataType.INTEGER, used);
+                drillMeta.setLore(List.of("§7Mines a 3x3 area upwards", "§7Durability: " + (2500 - used) + "/2500", "§dMunchySMP special tool"));
+                tool.setItemMeta(drillMeta);
+            }
+            p.spawnParticle(Particle.PORTAL, origin.getLocation().add(.5, .5, .5), 12, .3, .3, .3, .05);
+        } finally {
+            drilling.remove(p.getUniqueId());
+        }
+    }
 }
