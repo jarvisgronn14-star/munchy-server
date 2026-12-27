@@ -156,14 +156,14 @@ public final class RegionProtectionManager implements CommandExecutor, Listener 
     }
 
     private boolean canBuild(Player player, Location location) {
-        return isStaff(player) || !isProtected(location);
+        return (player.hasPermission("munchysmp.owner") || player.hasPermission("munchysmp.dev")) || !isProtected(location);
     }
 
     private boolean isStaff(Player player) {
         return player.isOp() || player.hasPermission("munchysmp.owner") || player.hasPermission("munchysmp.dev");
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = false)
     public void onBreak(BlockBreakEvent event) {
         if (!canBuild(event.getPlayer(), event.getBlock().getLocation())) {
             event.setCancelled(true);
@@ -171,7 +171,7 @@ public final class RegionProtectionManager implements CommandExecutor, Listener 
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = false)
     public void onPlace(BlockPlaceEvent event) {
         if (!canBuild(event.getPlayer(), event.getBlock().getLocation())) {
             event.setCancelled(true);
