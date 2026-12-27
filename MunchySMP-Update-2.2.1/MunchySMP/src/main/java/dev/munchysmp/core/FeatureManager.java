@@ -549,8 +549,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
         String name = a[0];
         OfflinePlayer target = Bukkit.getOfflinePlayer(name);
         String path = target.getUniqueId().toString();
-        if (Set.of("ban", "tempban", "kick").contains(cmd) && isProtectedRank(target.getUniqueId())) {
-            sender.sendMessage("§cOwner and Dev accounts cannot be banned or kicked.");
+        if (Set.of("ban", "tempban", "kick", "mute", "tempmute", "warn").contains(cmd) && isProtectedRank(target.getUniqueId())) {
+            sender.sendMessage("§cOwner and Dev accounts cannot be punished.");
             return true;
         }
         List<String> history = punishments.getStringList("history." + path);
