@@ -73,6 +73,13 @@ public final class FeatureManager implements CommandExecutor, Listener {
     public FeatureManager(MunchySMP plugin, RewardShulkerManager rewardShulkers) {
         this.plugin = plugin;
         this.rewardShulkers = rewardShulkers;
+        plugin.getConfig().addDefault("chat-filter.enabled", true);
+        plugin.getConfig().addDefault("chat-filter.blocked-words", List.of(
+                "nigger", "nigga", "coon", "kike", "chink", "gook", "spic", "wetback",
+                "raghead", "towelhead", " honky "
+        ));
+        plugin.getConfig().options().copyDefaults(true);
+        plugin.saveConfig();
         rankFile = new File(plugin.getDataFolder(), "ranks.yml");
         staffPermissionsFile = new File(plugin.getDataFolder(), "staff-permissions.yml");
         staffPermissions = load(staffPermissionsFile);
@@ -664,6 +671,34 @@ public final class FeatureManager implements CommandExecutor, Listener {
             if (amount <= 0 || unit < 0 || amount > Long.MAX_VALUE / unit) return -1;
             return amount * unit;
         } catch (NumberFormatException ex) { return -1; }
+    }
+
+    private String normalizeChatWord(String input) {
+        return input.toLowerCase(Locale.ROOT)
+                .replace('0', 'o').replace('1', 'i').replace('3', 'e')
+                .replace('4', 'a').replace('5', 's').replace('7', 't')
+                .replaceAll("[^a-z]", "");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRacistWordFilter(AsyncPlayerChatEvent event) {
+        if (event.isCancelled() || !plugin.getConfig().getBoolean("chat-filter.enabled", true)) return;
+        List<String> blocked = plugin.getConfig().getStringList("chat-filter.blocked-words");
+        if (blocked.isEmpty()) return;
+        String[] tokens = event.getMessage().split("[^A-Za-z0-9]+");
+        Set<String> normalizedTokens = new HashSet<>();
+        for (String token : tokens) {
+            String normalized = normalizeChatWord(token);
+            if (!normalized.isEmpty()) normalizedTokens.add(normalized);
+        }
+        for (String word : blocked) {
+            String normalized = normalizeChatWord(word);
+            if (!normalized.isEmpty() && normalizedTokens.contains(normalized)) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage("§cYour message was blocked by the chat filter. Please keep chat respectful.");
+                return;
+            }
+        }
     }
 
     @EventHandler public void onMutedChat(AsyncPlayerChatEvent event) {
