@@ -57,6 +57,9 @@ commands:
   munchysmp:
     description: MunchySMP administration commands.
     usage: /munchysmp <reload|setworth>
+  remove:
+    description: Remove a player's keys for a specific crate tier.
+    usage: /remove keyall <player> <crate>
   setrank:
     description: Assign a staff or player rank.
     usage: /setrank <player> <rank>
