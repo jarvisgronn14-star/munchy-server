@@ -23,6 +23,7 @@ public final class RewardShulkerManager implements Listener {
   org.bukkit.block.BlockState state=e.getBlockPlaced().getState();
   if(!(state instanceof ShulkerBox box))return;
   box.getPersistentDataContainer().set(rewardKey,PersistentDataType.BYTE,(byte)1);
+  if(item.getItemMeta() instanceof BlockStateMeta itemMeta){String tier=itemMeta.getPersistentDataContainer().get(tierKey,PersistentDataType.STRING);if(tier!=null)box.getPersistentDataContainer().set(tierKey,PersistentDataType.STRING,tier);}
   box.update(true,false);
   e.getPlayer().sendMessage("§aReward crate placed! Right-click it to open the crate menu.");
  }
@@ -33,6 +34,7 @@ public final class RewardShulkerManager implements Listener {
   if(drop.getItemMeta() instanceof BlockStateMeta meta){
    meta.setBlockState(box);
    meta.getPersistentDataContainer().set(rewardKey,PersistentDataType.BYTE,(byte)1);
+   String tier=box.getPersistentDataContainer().get(tierKey,PersistentDataType.STRING);if(tier!=null)meta.getPersistentDataContainer().set(tierKey,PersistentDataType.STRING,tier);
    List<String> lore=meta.hasLore()?new ArrayList<>(meta.getLore()):new ArrayList<>();
    if(!lore.contains("§dSpawn reward box"))lore.add("§dSpawn reward box");
    lore.add("§7Place and right-click to open the crate menu.");
