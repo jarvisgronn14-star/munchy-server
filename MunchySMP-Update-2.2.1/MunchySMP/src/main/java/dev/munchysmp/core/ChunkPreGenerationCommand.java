@@ -16,8 +16,9 @@ import java.util.List;
 
 public final class ChunkPreGenerationCommand implements CommandExecutor, TabCompleter {
     private final MunchySMP plugin;
-    private static final int DEFAULT_RADIUS = 5000;
-    private static final int MAX_RADIUS = 20000;
+    private static final int OVERWORLD_RADIUS = 75000;
+    private static final int OTHER_DIMENSION_RADIUS = 25000;
+    private static final int MAX_RADIUS = 75000;
 
     public ChunkPreGenerationCommand(MunchySMP plugin) {
         this.plugin = plugin;
@@ -76,7 +77,8 @@ public final class ChunkPreGenerationCommand implements CommandExecutor, TabComp
             return;
         }
 
-        int radius = DEFAULT_RADIUS;
+        int radius = world.getEnvironment() == World.Environment.NORMAL
+                ? OVERWORLD_RADIUS : OTHER_DIMENSION_RADIUS;
         if (args.length == 3) {
             try {
                 radius = Integer.parseInt(args[2]);
@@ -121,7 +123,7 @@ public final class ChunkPreGenerationCommand implements CommandExecutor, TabComp
 
     private void help(CommandSender sender, String label) {
         sender.sendMessage(plugin.message("&eChunk pre-generation commands:"));
-        sender.sendMessage(plugin.message("&f/" + label + " start [world] [radius] &7- Default: world, 5000 blocks"));
+        sender.sendMessage(plugin.message("&f/" + label + " start [world] [radius] &7- Defaults: Overworld 75000, Nether/End 25000 blocks"));
         sender.sendMessage(plugin.message("&f/" + label + " progress [world]"));
         sender.sendMessage(plugin.message("&f/" + label + " pause [world]"));
         sender.sendMessage(plugin.message("&f/" + label + " continue [world]"));
@@ -142,7 +144,7 @@ public final class ChunkPreGenerationCommand implements CommandExecutor, TabComp
         } else if (args.length == 2 && List.of("progress", "pause", "continue", "cancel").contains(args[0].toLowerCase(java.util.Locale.ROOT))) {
             for (World world : Bukkit.getWorlds()) options.add(world.getName());
         } else if (args.length == 3 && args[0].equalsIgnoreCase("start")) {
-            options.addAll(List.of("1000", "2500", "5000", "10000"));
+            options.addAll(List.of("5000", "10000", "25000", "50000", "75000"));
         }
         return StringUtil.copyPartialMatches(args[args.length - 1], options, new ArrayList<>());
     }
