@@ -229,6 +229,8 @@ public final class MunchySMP extends JavaPlugin {
     }
 
     public static String compactNumber(long amount) {
+        double abs = Math.abs((double) amount);
+        if (abs < 1_000d) return String.format(java.util.Locale.US, "%,d", amount);
         return compactNumber((double) amount);
     }
 
