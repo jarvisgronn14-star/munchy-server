@@ -13,8 +13,8 @@ commands:
     description: Deposit items, review the total, and confirm a sale.
     usage: /sell
   bal:
-    description: Check your balance or another player's balance.
-    usage: /bal [player]
+    description: Check balances or add/remove player money (Owner and Dev only).
+    usage: /bal [player] | /bal add <amount> <player> | /bal remove <amount> <player>
     aliases: [balance, money]
   pay:
     description: Pay another online player.
