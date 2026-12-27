@@ -7,6 +7,7 @@ import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -47,6 +48,23 @@ public final class WorthCommand implements CommandExecutor, TabCompleter, Listen
         inv.setItem(53,button(Material.ARROW,"&dNext page","&7Page "+(page+1)+" of "+(max+1)));
         p.openInventory(inv);
     }
+    @EventHandler
+    public void onHeldItemChange(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            ItemStack held = player.getInventory().getItem(event.getNewSlot());
+            if (held == null || held.getType().isAir()) return;
+            double each = plugin.worth(held.getType());
+            if (each < 0) {
+                player.sendActionBar(MunchySMP.color("&cNo sell price configured for this item."));
+                return;
+            }
+            player.sendActionBar(MunchySMP.color("&e" + pretty(held.getType()) + " &7worth &a"
+                    + plugin.money(each) + " each &8| &7Stack: &a"
+                    + plugin.money(each * held.getAmount())));
+        });
+    }
+
     @EventHandler public void click(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p) || !TITLE.equals(e.getView().getTitle())) return;
         e.setCancelled(true); int slot=e.getRawSlot(); if(slot<0 || slot>=54)return;
