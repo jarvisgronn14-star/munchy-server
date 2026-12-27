@@ -38,6 +38,8 @@ public final class MunchySMP extends JavaPlugin {
         register("home", homes);
         register("delhome", homes);
         register("rtp", new RandomTeleportCommand(this));
+        TpaCommand tpa = new TpaCommand(this);
+        for (String command : new String[]{"tpa", "tpahere", "tpaccept", "tpdeny", "tpcancel", "tpatoggle"}) register(command, tpa);
         register("settings", new SettingsCommand(this));
         RegionProtectionManager protection = new RegionProtectionManager(this);
         register("protect", protection);
