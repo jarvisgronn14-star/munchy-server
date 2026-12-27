@@ -1,6 +1,7 @@
 package dev.munchysmp.core;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -11,6 +12,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -48,7 +50,7 @@ public final class CombatManager implements Listener {
     private void tag(Player player) {
         long expiry = System.currentTimeMillis() + TAG_MS;
         taggedUntil.put(player.getUniqueId(), expiry);
-        player.sendActionBar(Component.text("§c⚔ Combat: 20s"));
+        player.sendActionBar(Component.text("⚔ Combat: 20s", NamedTextColor.RED));
     }
 
     private void tick() {
@@ -59,9 +61,9 @@ public final class CombatManager implements Listener {
             long remaining = expiry - now;
             if (remaining <= 0) {
                 taggedUntil.remove(player.getUniqueId());
-                player.sendActionBar(Component.text("§aYou are no longer in combat."));
+                player.sendActionBar(Component.text("You are no longer in combat.", NamedTextColor.GREEN));
             } else {
-                player.sendActionBar(Component.text("§c⚔ Combat: " + ((remaining + 999L) / 1000L) + "s"));
+                player.sendActionBar(Component.text("⚔ Combat: " + ((remaining + 999L) / 1000L) + "s", NamedTextColor.RED));
             }
         }
     }
@@ -78,6 +80,8 @@ public final class CombatManager implements Listener {
         event.setCancelled(true);
         event.getPlayer().sendMessage("§cYou cannot use commands while in combat. §7(" + ((remaining + 999L) / 1000L) + "s)");
     }
+
+    @EventHandler public void onDeath(PlayerDeathEvent event) { taggedUntil.remove(event.getEntity().getUniqueId()); }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
