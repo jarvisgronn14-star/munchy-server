@@ -480,7 +480,10 @@ public final class GameplaySystems implements CommandExecutor, Listener {
     }
 
     private boolean spawnerCommand(CommandSender sender, String[] args) {
-        if (!admin(sender)) return true;
+        if (!sender.hasPermission("munchysmp.owner") && !sender.hasPermission("munchysmp.dev")) {
+            msg(sender, "&cOnly the Owner and Dev can use /spawner.");
+            return true;
+        }
         if (args.length != 4 || !args[0].equalsIgnoreCase("give")) { msg(sender, "&e/spawner give <player> <mob> <amount>"); return true; }
         Player target = Bukkit.getPlayerExact(args[1]); EntityType type; int amount;
         try { type = EntityType.valueOf(args[2].toUpperCase(Locale.ROOT)); amount = Integer.parseInt(args[3]); } catch (Exception ex) { msg(sender, "&cInvalid mob type or amount."); return true; }
