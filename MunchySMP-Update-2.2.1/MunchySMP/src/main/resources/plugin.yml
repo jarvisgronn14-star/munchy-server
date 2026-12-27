@@ -58,6 +58,9 @@ commands:
   settings:
     description: Open server settings.
     usage: /settings
+  protect:
+    description: Create and manage multiple protected regions (Owner and Dev only).
+    usage: /protect <pos1|pos2|create <name>|delete <name>|list>
   chunkypregen:
     description: Manage Chunky world pre-generation (Owner and Dev only).
     usage: /chunkypregen <start|progress|pause|continue|cancel>
