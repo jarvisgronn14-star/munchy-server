@@ -90,12 +90,15 @@ public final class WorthCommand implements CommandExecutor, TabCompleter, Listen
 
     private double worthIncludingContents(ItemStack stack, int depth) {
         if (stack == null || stack.getType().isAir() || depth > 4) return 0;
-        double total = Math.max(0, plugin.worth(stack.getType()));
+        double baseWorth = plugin.worth(stack.getType());
+        if (baseWorth < 0) return -1;
+        double total = baseWorth;
         if (stack.getItemMeta() instanceof BlockStateMeta blockMeta
                 && blockMeta.getBlockState() instanceof ShulkerBox shulker) {
             for (ItemStack inside : shulker.getInventory().getContents()) {
                 if (inside != null && !inside.getType().isAir()) {
-                    total += worthIncludingContents(inside, depth + 1) * inside.getAmount();
+                    double insideWorth = worthIncludingContents(inside, depth + 1);
+                    if (insideWorth > 0) total += insideWorth * inside.getAmount();
                 }
             }
         }
@@ -129,7 +132,7 @@ public final class WorthCommand implements CommandExecutor, TabCompleter, Listen
         if(args[0].equalsIgnoreCase("inventory")||args[0].equalsIgnoreCase("inv")){
             double total=0;
             for(ItemStack i:p.getInventory().getStorageContents())
-                if(i!=null&&!i.getType().isAir()) total+=worthIncludingContents(i,0)*i.getAmount();
+                if(i!=null&&!i.getType().isAir()) { double itemWorth=worthIncludingContents(i,0); if(itemWorth>0) total+=itemWorth*i.getAmount(); }
             p.sendMessage(plugin.message("&eYour inventory is worth &a"+plugin.money(total)));
             return true;
         }
