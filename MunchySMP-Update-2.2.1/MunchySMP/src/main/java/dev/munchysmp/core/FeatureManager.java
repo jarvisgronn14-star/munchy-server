@@ -349,12 +349,12 @@ public final class FeatureManager implements CommandExecutor, Listener {
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
         long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
         String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
-        objective.getScore("§aMoney: §a"+plugin.money(plugin.economy().balance(p))).setScore(12);
-        objective.getScore("§dShards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
-        objective.getScore("§cKills: §c"+Integer.toString(kills)).setScore(10);
-        objective.getScore("§6Deaths: §6"+Integer.toString(deaths)).setScore(9);
-        objective.getScore("§9Keyall: §9"+keyallCountdown()).setScore(8);
-        objective.getScore("§ePlaytime: §e"+playtime).setScore(7);
+        objective.getScore("§a$ §fMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(12);
+        objective.getScore("§d✦ §fShards: §f"+MunchySMP.compactNumber(currentShards(p))).setScore(11);
+        objective.getScore("§b⚔ §fKills: §f"+Integer.toString(kills)).setScore(10);
+        objective.getScore("§c☠ §fDeaths: §f"+Integer.toString(deaths)).setScore(9);
+        objective.getScore("§e🔑 §fKeyall: §f"+keyallCountdown()).setScore(8);
+        objective.getScore("§6◷ §fPlaytime: §f"+playtime).setScore(7);
         
         p.setScoreboard(board);
     }
@@ -878,11 +878,12 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private ItemStack productIcon(ShopProduct product) {
         ItemStack stack=new ItemStack(product.material());
         ItemMeta meta=stack.getItemMeta(); meta.setDisplayName(MunchySMP.color(product.special().startsWith("spawner:") ? "&f"+product.display() : "&d"+product.display()));
-        List<String> lore=new ArrayList<>(); lore.add("§7Price: §f"+product.price()+(product.shards()?" shards":""));
-        if(product.special().equals("shard3x3"))lore.add("§dMines a 3x3 area · 2,500 durability");
-        if(product.special().equals("treechop"))lore.add("§dChops a whole tree · 2,500 durability");
-        if(product.special().startsWith("spawner:"))lore.add("§7Place to spawn the selected mob");
-        lore.add("§eClick to purchase"); meta.setLore(lore);
+        if(!product.special().startsWith("spawner:")) {
+            List<String> lore=new ArrayList<>(); lore.add("§7Price: §f"+product.price()+(product.shards()?" shards":""));
+            if(product.special().equals("shard3x3"))lore.add("§dMines a 3x3 area · 2,500 durability");
+            if(product.special().equals("treechop"))lore.add("§dChops a whole tree · 2,500 durability");
+            lore.add("§eClick to purchase"); meta.setLore(lore);
+        }
         meta.getPersistentDataContainer().set(new NamespacedKey(plugin,"shop_product"),PersistentDataType.STRING,product.id());
         stack.setItemMeta(meta);
         if(product.special().startsWith("spawner:")) {
