@@ -43,6 +43,7 @@ public final class CrateManager implements Listener, org.bukkit.command.CommandE
         if(common>0)addKey(plugin,player.getUniqueId(),"common",common);if(gold>0)addKey(plugin,player.getUniqueId(),"gold",gold);if(mythic>0)addKey(plugin,player.getUniqueId(),"mythic",mythic);if(amethyst>0)addKey(plugin,player.getUniqueId(),"amethyst",amethyst);
     }
     private int keys(UUID id,String tier){return load().getInt(id+"."+tier,0);}
+    public static int keyCount(MunchySMP plugin, UUID id, String tier){File f=new File(plugin.getDataFolder(),"crate-keys.yml");YamlConfiguration y=YamlConfiguration.loadConfiguration(f);return Math.max(0,y.getInt(id+"."+normal(tier),0));}
     private boolean consume(UUID id,String tier){YamlConfiguration y=load();String p=id+"."+tier;int n=y.getInt(p,0);if(n<1)return false;y.set(p,n-1);save(y);return true;}
     private boolean isOwnerOrDev(org.bukkit.command.CommandSender sender){return sender.hasPermission("munchysmp.owner")||sender.hasPermission("munchysmp.dev");}
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender,org.bukkit.command.Command command,String label,String[] args){
