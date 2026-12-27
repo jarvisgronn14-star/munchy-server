@@ -5,7 +5,7 @@ anticheat:
   anti-xray:
     enabled: true
     engine-mode: 2
-    max-block-height: 64
+    max-block-height: 320
     update-radius: 2
     lava-obscures: false
     use-permission: false
@@ -27,6 +27,9 @@ anticheat:
       - deepslate_diamond_ore
       - emerald_ore
       - deepslate_emerald_ore
+      - nether_quartz_ore
+      - nether_gold_ore
+      - gilded_blackstone
       - ancient_debris
     # Replacement blocks used by engine mode 2 to disguise hidden blocks.
     replacement-blocks:
