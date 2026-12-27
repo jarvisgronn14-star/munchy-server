@@ -20,6 +20,7 @@ import org.bukkit.BanList;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.scoreboard.*;
 import org.bukkit.Statistic;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -835,6 +836,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         Inventory inv = Bukkit.createInventory(null, 54, STAFF_PERMS_HOME);
         int slot = 0;
         for (Player target : Bukkit.getOnlinePlayers()) {
+            if (isProtectedRank(target.getUniqueId())) continue;
             if (slot >= 45) break;
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             SkullMeta meta = (SkullMeta) head.getItemMeta();
