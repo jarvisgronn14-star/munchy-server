@@ -733,7 +733,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 out.add(gear("shard_fortune_pick",Material.DIAMOND_PICKAXE,1500,"Shard Pickaxe (Fortune III)",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING,Enchantment.FORTUNE},new int[]{5,3,1,3},"shard3x3"));
                 out.add(gear("shard_shovel",Material.DIAMOND_SHOVEL,1300,"Shard Shovel",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING},new int[]{5,3,1},"shard3x3"));
                 out.add(gear("shard_axe",Material.DIAMOND_AXE,1500,"Shard Axe",new Enchantment[]{Enchantment.EFFICIENCY,Enchantment.UNBREAKING,Enchantment.MENDING},new int[]{5,3,1},"treechop"));
-                add(out,"common_key",Material.CHEST,100,true,"Common Crate Key"); add(out,"gold_key",Material.GOLD_BLOCK,500,true,"Gold Crate Key"); add(out,"mythic_key",Material.NETHERITE_BLOCK,1000,true,"Mythic Crate Key"); add(out,"amethyst_key",Material.AMETHYST_BLOCK,1500,true,"Amethyst Crate Key");
+                add(out,"common_key",Material.WHITE_SHULKER_BOX,100,true,"Common Crate Key"); add(out,"gold_key",Material.YELLOW_SHULKER_BOX,500,true,"Gold Crate Key"); add(out,"mythic_key",Material.RED_SHULKER_BOX,1000,true,"Mythic Crate Key"); add(out,"amethyst_key",Material.PURPLE_SHULKER_BOX,1500,true,"Amethyst Crate Key");
                 spawner(out,"skeleton",EntityType.SKELETON,500); spawner(out,"cow",EntityType.COW,300); spawner(out,"pig",EntityType.PIG,300); spawner(out,"spider",EntityType.SPIDER,500); spawner(out,"creeper",EntityType.CREEPER,750); spawner(out,"blaze",EntityType.BLAZE,750); spawner(out,"iron_golem",EntityType.IRON_GOLEM,750); spawner(out,"zombie_piglin",EntityType.ZOMBIFIED_PIGLIN,1000);
             }
         }
@@ -745,7 +745,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private String prettyName(String s){String[] parts=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:parts)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
     private ItemStack productIcon(ShopProduct product) {
         ItemStack stack=new ItemStack(product.material());
-        ItemMeta meta=stack.getItemMeta(); meta.setDisplayName(MunchySMP.color("&d"+product.display()));
+        ItemMeta meta=stack.getItemMeta(); meta.setDisplayName(MunchySMP.color(product.special().startsWith("spawner:") ? "&f"+product.display() : "&d"+product.display()));
         List<String> lore=new ArrayList<>(); lore.add("§7Price: §f"+product.price()+(product.shards()?" shards":""));
         if(product.special().equals("shard3x3"))lore.add("§dMines a 3x3 area · 2,500 durability");
         if(product.special().equals("treechop"))lore.add("§dChops a whole tree · 2,500 durability");
