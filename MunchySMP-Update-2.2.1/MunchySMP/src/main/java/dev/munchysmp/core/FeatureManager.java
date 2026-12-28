@@ -1164,6 +1164,23 @@ public final class FeatureManager implements CommandExecutor, Listener {
         inv.setItem(49, item(Material.BARRIER, "&cClose"));
         p.openInventory(inv);
     }
+    private boolean staffPermRankDefault(Player target, String permission) {
+        if (!permission.startsWith("command.")) return target.hasPermission("munchysmp." + permission);
+        String command = permission.substring("command.".length());
+        String fallback = switch (command) {
+            case "staffmode", "vanish", "staffchat" -> "munchysmp.staff";
+            case "freeze", "unfreeze", "clientinfo", "ipban", "ban", "tempban", "kick",
+                    "mute", "tempmute", "unban", "unmute", "warn", "history", "invsee" -> "munchysmp.mod";
+            case "sus", "afkset", "sharddrill", "spawner" -> "munchysmp.admin";
+            case "ftp" -> "munchysmp.forcetpa";
+            case "setrank", "delrank" -> "munchysmp.rank";
+            case "tabip", "staffperms", "maintenance", "remove", "eco", "bal", "keyall",
+                    "protect", "chunkypregen", "munchysmp", "npc" -> "munchysmp.owner";
+            default -> null;
+        };
+        return fallback == null || target.hasPermission(fallback);
+    }
+
     private void openStaffPermsPlayer(Player staff, Player target) {
         staffPermTargets.put(staff.getUniqueId(), target.getUniqueId());
         int page = Math.max(0, Math.min(staffPermPages.getOrDefault(staff.getUniqueId(), 0), (EDITABLE_PERMS.size() - 1) / 45));
@@ -1174,7 +1191,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         for (int index = start; index < end; index++) {
             String perm = EDITABLE_PERMS.get(index);
             String key = "players." + target.getUniqueId() + "." + perm;
-            boolean rankDefault = target.hasPermission("munchysmp." + perm);
+            boolean rankDefault = staffPermRankDefault(target, perm);
             boolean override = staffPermissions.contains(key);
             boolean enabled = override ? staffPermissions.getBoolean(key) : rankDefault;
             String state = override ? "Custom override" : "Rank default";
@@ -1216,7 +1233,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 String perm = display;
                 if (EDITABLE_PERMS.contains(perm)) {
                     String key = "players." + target.getUniqueId() + "." + perm;
-                    boolean current = staffPermissions.contains(key) ? staffPermissions.getBoolean(key) : target.hasPermission("munchysmp." + perm);
+                    boolean current = staffPermissions.contains(key) ? staffPermissions.getBoolean(key) : staffPermRankDefault(target, perm);
                     staffPermissions.set(key, !current);
                     save(staffPermissions, staffPermissionsFile);
                     applyRank(target);
