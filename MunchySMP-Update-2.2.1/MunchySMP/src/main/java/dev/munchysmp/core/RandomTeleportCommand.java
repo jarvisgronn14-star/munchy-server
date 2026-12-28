@@ -20,6 +20,10 @@ public final class RandomTeleportCommand implements CommandExecutor, Listener {
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) { sender.sendMessage(plugin.message("&cPlayers only.")); return true; }
+        if (!plugin.worlds().isSurvival(player.getWorld())) {
+            player.sendMessage(plugin.message("&cRandom teleport is only available in the Survival world. Use /spawn to return to Spawn, or travel back to Survival first."));
+            return true;
+        }
         if (args.length == 0) { openMenu(player); return true; }
         teleport(player, args[0].toLowerCase(Locale.ROOT)); return true;
     }
@@ -53,7 +57,9 @@ public final class RandomTeleportCommand implements CommandExecutor, Listener {
             default -> null;
         };
         if (environment == null) { player.sendMessage(plugin.message("&eUsage: /rtp <overworld|nether|end>")); return; }
-        World world = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == environment).findFirst().orElse(null);
+        World world = environment == World.Environment.NORMAL
+                ? plugin.worlds().survivalWorld()
+                : Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == environment).findFirst().orElse(null);
         if (world == null) { player.sendMessage(plugin.message("&cThat dimension is not loaded on this server.")); return; }
         int radius = switch (environment) {
             case NORMAL -> Math.max(100, plugin.getConfig().getInt("rtp.overworld-radius", 50000));
