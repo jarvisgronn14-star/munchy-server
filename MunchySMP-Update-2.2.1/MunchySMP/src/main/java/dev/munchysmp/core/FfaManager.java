@@ -728,19 +728,40 @@ public final class FfaManager implements CommandExecutor, Listener {
         event.setDroppedExp(0);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
-        if (isBarrierBoundary(event.getBlock().getLocation())) {
+        Block block = event.getBlock();
+        if (isBarrierBoundary(block.getLocation())) {
             event.setCancelled(true);
             return;
         }
-        if (!inFootprint(event.getBlock().getLocation())) return;
+        if (!inFootprint(block.getLocation())) return;
+
         Player player = event.getPlayer();
-        if (!fighters.contains(player.getUniqueId()) || !isInteriorBlock(event.getBlock())) {
-            if (!isStaff(player)) event.setCancelled(true);
-            return;
+        boolean staff = isStaff(player);
+        if (!fighters.contains(player.getUniqueId()) || !isInteriorBlock(block)) {
+            if (!staff) {
+                event.setCancelled(true);
+                return;
+            }
         }
-        remember(event.getBlock(), event.getBlock().getBlockData());
+
+        // Remember every permitted player break in the FFA footprint, regardless of tool.
+        BlockData original = block.getBlockData().clone();
+        remember(block, original);
+        String key = blockKey(block);
+        Location blockLocation = block.getLocation().clone();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!configured || arenaWorld == null || !arenaWorld.equals(blockLocation.getWorld())) return;
+            BlockData saved = changedBlocks.get(key);
+            if (saved == null) return;
+            Block current = arenaWorld.getBlockAt(blockLocation);
+            if (!current.getBlockData().getAsString().equals(saved.getAsString())) {
+                current.setBlockData(saved, false);
+            }
+            changedBlocks.remove(key);
+            saveData();
+        }, 40L);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
