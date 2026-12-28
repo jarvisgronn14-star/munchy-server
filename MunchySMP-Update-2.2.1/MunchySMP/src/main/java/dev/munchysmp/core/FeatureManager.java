@@ -1,8 +1,6 @@
 package dev.munchysmp.core;
 
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.command.*;
@@ -371,19 +369,16 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§bPing: §f"+p.getPing()+"ms").setScore(4);
         objective.getScore("§bRegion: §f"+currentRegion(p)).setScore(3);
 
-        Objective moneyBelow = board.getObjective("moneytag");
-        if (moneyBelow == null) moneyBelow = board.registerNewObjective("moneytag", Criteria.DUMMY, "§a$");
-        moneyBelow.setDisplaySlot(DisplaySlot.BELOW_NAME);
+        Objective oldMoneyBelow = board.getObjective("moneytag");
+        if (oldMoneyBelow != null) oldMoneyBelow.unregister();
         for (Player online : Bukkit.getOnlinePlayers()) {
             String teamId = "p" + online.getUniqueId().toString().replace("-", "").substring(0, 15);
             Team team = board.getTeam(teamId);
             if (team == null) team = board.registerNewTeam(teamId);
             team.setPrefix(rankPrefix(online));
-            if (!team.hasEntry(online.getName())) team.addEntry(online.getName());
             double balance = plugin.economy().balance(online);
-            org.bukkit.scoreboard.Score moneyScore = moneyBelow.getScore(online.getName());
-            moneyScore.setScore((int)Math.max(0, Math.min(Integer.MAX_VALUE, Math.round(balance))));
-            moneyScore.setNumberFormat(NumberFormat.fixed(Component.text(MunchySMP.compactNumber(balance), NamedTextColor.GREEN)));
+            team.setSuffix(" §a$" + MunchySMP.compactNumber(balance));
+            if (!team.hasEntry(online.getName())) team.addEntry(online.getName());
         }
         p.setScoreboard(board);
     }
