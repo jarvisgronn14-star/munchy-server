@@ -199,9 +199,6 @@ commands:
   clientinfo:
     description: View the last client brand and mod information reported by a player.
     usage: /clientinfo <player>
-  ipcheck:
-    description: View a player's last recorded connection IP.
-    usage: /ipcheck <player>
   ipban:
     description: IP-ban a player using their last recorded connection IP.
     usage: /ipban <player> [reason]
