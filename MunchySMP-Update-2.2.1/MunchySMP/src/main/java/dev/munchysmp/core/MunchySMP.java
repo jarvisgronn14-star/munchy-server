@@ -11,10 +11,12 @@ public final class MunchySMP extends JavaPlugin {
     private ServerNpcManager npcManager;
     private ChunkPreGenerationCommand preGeneration;
     private FfaManager ffaManager;
+    private WorldManager worldManager;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        worldManager = new WorldManager(this);
         for (org.bukkit.World world : getServer().getWorlds()) world.setGameRule(org.bukkit.GameRule.LOCATOR_BAR, false);
         applyWorthPriceUpdates();
         economy = new EconomyManager(this);
@@ -260,6 +262,10 @@ public final class MunchySMP extends JavaPlugin {
 
     public EconomyManager economy() {
         return economy;
+    }
+
+    public WorldManager worlds() {
+        return worldManager;
     }
 
     public String message(String text) {
