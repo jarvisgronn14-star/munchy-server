@@ -76,7 +76,7 @@ public final class MunchySMP extends JavaPlugin {
         new CombatManager(this);
         new AutomatedSpawnerManager(this);
         for (String command : new String[]{"shards", "eco", "kit", "leaderboard", "playershop", "spawner", "discord"}) register(command, gameplay);
-        for (String command : new String[]{"staffperms", "maintenance", "remove", "setrank", "delrank", "rank", "ftp", "staffmode", "vanish", "freeze", "unfreeze", "sus", "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history", "staffchat", "invsee", "enderchest", "shop", "blocks", "sharddrill", "afk", "spawn", "tabip", "clientinfo", "ipcheck", "ipban", "afkset", "survival"}) {
+        for (String command : new String[]{"fly", "staffperms", "maintenance", "remove", "setrank", "delrank", "rank", "ftp", "staffmode", "vanish", "freeze", "unfreeze", "sus", "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history", "staffchat", "invsee", "enderchest", "shop", "blocks", "sharddrill", "afk", "spawn", "tabip", "clientinfo", "ipcheck", "ipban", "afkset", "survival"}) {
             register(command, features);
         }
 
