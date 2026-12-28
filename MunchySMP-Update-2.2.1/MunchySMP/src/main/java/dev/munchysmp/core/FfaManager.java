@@ -528,9 +528,9 @@ public final class FfaManager implements CommandExecutor, Listener {
         remember(event.getBlock(), event.getBlockReplacedState().getBlockData());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
-        boolean sourceInside = inFootprint(event.getLocation());
+        boolean sourceInside = inFootprint(event.getEntity().getLocation());
         Iterator<Block> iterator = event.blockList().iterator();
         while (iterator.hasNext()) {
             Block block = iterator.next();
@@ -546,7 +546,7 @@ public final class FfaManager implements CommandExecutor, Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
         boolean sourceInside = inFootprint(event.getBlock().getLocation());
         Iterator<Block> iterator = event.blockList().iterator();
