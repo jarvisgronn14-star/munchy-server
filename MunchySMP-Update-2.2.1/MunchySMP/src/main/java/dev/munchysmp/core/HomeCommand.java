@@ -86,7 +86,7 @@ public final class HomeCommand implements CommandExecutor, Listener {
     private String cleanName(String input) {
         String name = ChatColor.stripColor(input == null ? "" : input).trim();
         if (name.length() > 32) name = name.substring(0, 32).trim();
-        if (name.isBlank() || name.contains(".") || name.contains("\\\\") || name.contains("/")) return null;
+        if (name.isBlank() || name.contains(".") || name.contains("\\") || name.contains("/")) return null;
         return name;
     }
 
