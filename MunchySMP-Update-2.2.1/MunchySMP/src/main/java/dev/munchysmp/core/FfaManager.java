@@ -31,6 +31,7 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -564,6 +565,29 @@ public final class FfaManager implements CommandExecutor, Listener {
         }
         player.teleport(destination);
         if (message) send(player, "§aYou left the FFA arena.");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFfaExitCommand(PlayerCommandPreprocessEvent event) {
+        Player player = event.getPlayer();
+        if (!fighters.contains(player.getUniqueId())) return;
+
+        String commandLine = event.getMessage().substring(1).trim();
+        if (commandLine.isEmpty()) return;
+        String rootCommand = commandLine.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int namespaceSeparator = rootCommand.indexOf(':');
+        if (namespaceSeparator >= 0) rootCommand = rootCommand.substring(namespaceSeparator + 1);
+
+        if (!Set.of("spawn", "afk", "home", "homes", "rtp").contains(rootCommand)) return;
+
+        if (CombatManager.isInCombat(player.getUniqueId())) {
+            event.setCancelled(true);
+            send(player, "§cYou cannot teleport out of FFA while in combat! §7Wait until your combat tag expires.");
+            return;
+        }
+
+        // Clear the FFA fighter state first; the requested command then performs its own teleport.
+        leave(player, false);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
