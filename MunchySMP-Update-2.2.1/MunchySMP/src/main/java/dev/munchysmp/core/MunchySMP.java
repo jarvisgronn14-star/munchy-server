@@ -268,10 +268,6 @@ public final class MunchySMP extends JavaPlugin {
         return worldManager;
     }
 
-    public FfaManager ffa() {
-        return ffaManager;
-    }
-
     public String message(String text) {
         String prefix = getConfig().getString("messages.prefix", "&8[&6MunchySMP&8] &r");
         return color(prefix + text);
