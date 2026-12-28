@@ -18,6 +18,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -220,6 +221,30 @@ public final class RegionProtectionManager implements CommandExecutor, Listener 
 
     private boolean isStaff(Player player) {
         return player.isOp() || player.hasPermission("munchysmp.owner") || player.hasPermission("munchysmp.dev");
+    }
+
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCreatureSpawn(CreatureSpawnEvent event) {
+        Location location = event.getLocation();
+        if (isProtected(location) || isInsideAfkArea(location)) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean isInsideAfkArea(Location location) {
+        if (location == null || location.getWorld() == null
+                || !plugin.getConfig().getBoolean("afk-area.enabled", false)) return false;
+        String world1 = plugin.getConfig().getString("afk-area.pos1.world", "");
+        String world2 = plugin.getConfig().getString("afk-area.pos2.world", "");
+        if (!location.getWorld().getName().equals(world1) || !world1.equals(world2)) return false;
+        int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
+        return x >= Math.min(plugin.getConfig().getInt("afk-area.pos1.x"), plugin.getConfig().getInt("afk-area.pos2.x"))
+                && x <= Math.max(plugin.getConfig().getInt("afk-area.pos1.x"), plugin.getConfig().getInt("afk-area.pos2.x"))
+                && y >= Math.min(plugin.getConfig().getInt("afk-area.pos1.y"), plugin.getConfig().getInt("afk-area.pos2.y"))
+                && y <= Math.max(plugin.getConfig().getInt("afk-area.pos1.y"), plugin.getConfig().getInt("afk-area.pos2.y"))
+                && z >= Math.min(plugin.getConfig().getInt("afk-area.pos1.z"), plugin.getConfig().getInt("afk-area.pos2.z"))
+                && z <= Math.max(plugin.getConfig().getInt("afk-area.pos1.z"), plugin.getConfig().getInt("afk-area.pos2.z"));
     }
 
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = false)
