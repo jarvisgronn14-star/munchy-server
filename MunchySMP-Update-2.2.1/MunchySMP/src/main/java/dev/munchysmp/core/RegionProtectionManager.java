@@ -42,6 +42,24 @@ public final class RegionProtectionManager implements CommandExecutor, Listener 
         plugin.getConfig().addDefault("protection.regions", new HashMap<String, Object>());
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
+        // Existing spawn regions created before this update also receive the physical barrier.
+        if (!plugin.getConfig().getBoolean("protection.spawn-barrier-built", false)) {
+            String spawnPath = "protection.regions.spawn.";
+            if (plugin.getConfig().getStringList("protection.region-names").stream()
+                    .anyMatch(name -> name.equalsIgnoreCase("spawn"))
+                    && plugin.getConfig().contains(spawnPath + "world")) {
+                World world = Bukkit.getWorld(plugin.getConfig().getString(spawnPath + "world", ""));
+                if (world != null) {
+                    buildSpawnBarrier(world,
+                            plugin.getConfig().getInt(spawnPath + "min-x"),
+                            plugin.getConfig().getInt(spawnPath + "max-x"),
+                            plugin.getConfig().getInt(spawnPath + "min-z"),
+                            plugin.getConfig().getInt(spawnPath + "max-z"));
+                    plugin.getConfig().set("protection.spawn-barrier-built", true);
+                    plugin.saveConfig();
+                }
+            }
+        }
     }
 
     private boolean isStaff(CommandSender sender) {
