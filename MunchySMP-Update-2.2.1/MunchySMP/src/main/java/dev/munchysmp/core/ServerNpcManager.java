@@ -119,9 +119,24 @@ public final class ServerNpcManager implements CommandExecutor, TabCompleter, Li
         }
     }
 
+    private void removeNearbyDuplicates(Location location, String type) {
+        // A previous plugin build may have left more than one display at the
+        // configured location. Remove every marked copy in the display area
+        // before creating the single replacement.
+        for (Entity entity : location.getWorld().getNearbyEntities(location, 1.5, 3.0, 1.5)) {
+            String existingType = entity.getPersistentDataContainer().get(typeKey, PersistentDataType.STRING);
+            if (type.equals(existingType)
+                    && entity.getPersistentDataContainer().has(markerKey, PersistentDataType.BYTE)) {
+                entity.remove();
+                spawned.remove(entity);
+            }
+        }
+    }
+
     private void spawnBoard(String type, Location base) {
         if (base == null || base.getWorld() == null) return;
         removeExistingInChunk(base, "board:" + type);
+        removeNearbyDuplicates(base, "board:" + type);
         TextDisplay display = base.getWorld().spawn(base.clone().add(0, 1.8, 0), TextDisplay.class);
         display.setBillboard(TextDisplay.Billboard.CENTER);
         display.setAlignment(TextDisplay.TextAlignment.CENTER);
