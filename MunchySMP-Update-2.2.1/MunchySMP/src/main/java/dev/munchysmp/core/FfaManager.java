@@ -192,9 +192,9 @@ public final class FfaManager implements CommandExecutor, Listener {
         maxZ = minZ + SIZE - 1;
         floorY = centre.getBlockY() - 1;
 
-        if (floorY - 103 < arenaWorld.getMinHeight() || floorY + WALL_HEIGHT + 2 >= arenaWorld.getMaxHeight()) {
+        if (floorY <= arenaWorld.getMinHeight() + 4 || floorY + WALL_HEIGHT + 2 >= arenaWorld.getMaxHeight()) {
             generating = false;
-            send(player, "§cThere is not enough build height at this location. Choose a lower or higher safe area.");
+            send(player, "§cThere is not enough room to build the arena from bedrock to the 50-block wall. Choose a higher or lower safe area.");
             return;
         }
 
@@ -204,7 +204,8 @@ public final class FfaManager implements CommandExecutor, Listener {
         send(player, "§eGenerating the 100×100 arena. This may take a little while; please stay nearby.");
 
         final long plane = (long) SIZE * SIZE;
-        final long total = plane * (CLEAR_HEIGHT + 104L);
+        final int depth = floorY - arenaWorld.getMinHeight() + 1;
+        final long total = plane * (CLEAR_HEIGHT + (long) depth);
         final long[] cursor = {0L};
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
             int processed = 0;
@@ -216,21 +217,17 @@ public final class FfaManager implements CommandExecutor, Listener {
                 int z = minZ + (int) (within / SIZE);
                 int y;
                 Material material;
-                if (layer <= 2) {
-                    y = floorY - layer;
-                    material = Material.DIRT;
-                } else if (layer <= 52) {
-                    y = floorY - layer;
-                    material = Material.STONE;
-                } else if (layer <= 102) {
-                    y = floorY - layer;
-                    material = Material.DEEPSLATE;
-                } else if (layer == 103) {
-                    y = floorY - 103;
-                    material = Material.BEDROCK;
-                } else {
-                    y = floorY + layer - 103;
+                if (layer < CLEAR_HEIGHT) {
+                    // Clear the complete playable volume above the floor.
+                    y = floorY + 1 + layer;
                     material = Material.AIR;
+                } else {
+                    // Build a continuous foundation from the arena floor all the way to the world's bedrock.
+                    y = floorY - (layer - CLEAR_HEIGHT);
+                    if (y == arenaWorld.getMinHeight()) material = Material.BEDROCK;
+                    else if (y >= floorY - 3) material = Material.DIRT;
+                    else if (y < 0) material = Material.DEEPSLATE;
+                    else material = Material.STONE;
                 }
                 arenaWorld.getBlockAt(x, y, z).setType(material, false);
                 processed++;
@@ -238,6 +235,7 @@ public final class FfaManager implements CommandExecutor, Listener {
 
             if (cursor[0] >= total) {
                 task.cancel();
+                buildTerrainMounds();
                 buildDesignedWall();
                 configured = true;
                 generating = false;
@@ -250,6 +248,35 @@ public final class FfaManager implements CommandExecutor, Listener {
                 send(player, "§7The arena will automatically repair itself every 5 minutes.");
             }
         }, 1L, 1L);
+    }
+
+    private void buildTerrainMounds() {
+        // Low, rounded terrain features leave the centre mostly open for Crystal PvP.
+        int[][] mounds = {
+                {minX + 18, minZ + 22, 7, 5},
+                {minX + 76, minZ + 18, 6, 4},
+                {minX + 24, minZ + 75, 8, 6},
+                {minX + 75, minZ + 76, 7, 5},
+                {minX + 50, minZ + 12, 5, 3},
+                {minX + 12, minZ + 51, 5, 4},
+                {minX + 88, minZ + 49, 6, 4},
+                {minX + 52, minZ + 88, 5, 3}
+        };
+        for (int[] mound : mounds) {
+            int cx = mound[0], cz = mound[1], radius = mound[2], height = mound[3];
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    double distance = Math.sqrt(dx * dx + dz * dz);
+                    if (distance > radius) continue;
+                    int rise = Math.max(1, (int) Math.ceil(height * (1.0 - distance / (radius + 0.35))));
+                    for (int dy = 1; dy <= rise; dy++) {
+                        Material material = dy == rise ? Material.GRASS_BLOCK
+                                : (dy >= rise - 2 ? Material.DIRT : Material.STONE);
+                        arenaWorld.getBlockAt(cx + dx, floorY + dy, cz + dz).setType(material, false);
+                    }
+                }
+            }
+        }
     }
 
     private void buildDesignedWall() {
@@ -434,7 +461,7 @@ public final class FfaManager implements CommandExecutor, Listener {
                 && location.getWorld().equals(arenaWorld)
                 && location.getBlockX() >= minX && location.getBlockX() <= maxX
                 && location.getBlockZ() >= minZ && location.getBlockZ() <= maxZ
-                && location.getBlockY() >= floorY - 103 && location.getBlockY() <= floorY + MAX_PLAYER_HEIGHT + 10;
+                && location.getBlockY() >= arenaWorld.getMinHeight() && location.getBlockY() <= floorY + MAX_PLAYER_HEIGHT + 10;
     }
 
     private boolean inPlayableArea(Location location) {
