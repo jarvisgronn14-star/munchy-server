@@ -2,6 +2,7 @@ package dev.munchysmp.core;
 
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.command.*;
@@ -382,7 +383,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             double balance = plugin.economy().balance(online);
             org.bukkit.scoreboard.Score moneyScore = moneyBelow.getScore(online.getName());
             moneyScore.setScore((int)Math.max(0, Math.min(Integer.MAX_VALUE, Math.round(balance))));
-            moneyScore.setNumberFormat(NumberFormat.fixed(Component.text(MunchySMP.compactNumber(balance))));
+            moneyScore.setNumberFormat(NumberFormat.fixed(Component.text(MunchySMP.compactNumber(balance), NamedTextColor.GREEN)));
         }
         p.setScoreboard(board);
     }
