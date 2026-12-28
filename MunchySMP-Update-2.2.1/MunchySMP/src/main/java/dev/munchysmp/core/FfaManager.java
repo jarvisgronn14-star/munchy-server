@@ -52,9 +52,9 @@ import java.util.UUID;
 public final class FfaManager implements CommandExecutor, Listener {
     private static final int SIZE = 100;
     private static final int HALF = SIZE / 2;
-    private static final int CLEAR_HEIGHT = 7;
-    private static final int WALL_HEIGHT = 15;
-    private static final int MAX_PLAYER_HEIGHT = 24;
+    private static final int CLEAR_HEIGHT = 52;
+    private static final int WALL_HEIGHT = 50;
+    private static final int MAX_PLAYER_HEIGHT = 50;
     private static final long RESET_TICKS = 5L * 60L * 20L;
 
     private final JavaPlugin plugin;
@@ -167,7 +167,7 @@ public final class FfaManager implements CommandExecutor, Listener {
 
         if (sub.equals("info")) {
             if (!configured) send(player, "§cThe FFA arena has not been set up.");
-            else send(player, "§aArena: §f100×100 §7| §aWorld: §f" + arenaWorld.getName()
+            else send(player, "§aArena: §f100×100 §7| §aHeight limit: §f50 blocks §7| §aWorld: §f" + arenaWorld.getName()
                     + " §7| §aRepair: §fevery 5 minutes");
             return true;
         }
@@ -273,18 +273,18 @@ public final class FfaManager implements CommandExecutor, Listener {
             for (int dx = -3; dx <= 3; dx++) {
                 for (int dz = -3; dz <= 3; dz++) {
                     if (Math.abs(dx) != 3 && Math.abs(dz) != 3) continue;
-                    for (int dy = 1; dy <= 18; dy++) {
+                    for (int dy = 1; dy <= WALL_HEIGHT; dy++) {
                         Material material = dy % 6 == 0 ? Material.CRYING_OBSIDIAN
                                 : (dy >= 16 ? Material.POLISHED_BLACKSTONE_BRICKS : Material.BLACKSTONE);
                         arenaWorld.getBlockAt(cx + dx, floorY + dy, cz + dz).setType(material, false);
                     }
                 }
             }
-            arenaWorld.getBlockAt(cx, floorY + 19, cz).setType(Material.AMETHYST_BLOCK, false);
+            arenaWorld.getBlockAt(cx, floorY + WALL_HEIGHT, cz).setType(Material.AMETHYST_BLOCK, false);
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (Math.abs(dx) == 1 || Math.abs(dz) == 1) {
-                        arenaWorld.getBlockAt(cx + dx, floorY + 18, cz + dz).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
+                        arenaWorld.getBlockAt(cx + dx, floorY + WALL_HEIGHT - 1, cz + dz).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
                     }
                 }
             }
@@ -308,10 +308,10 @@ public final class FfaManager implements CommandExecutor, Listener {
             }
         }
         if (t % 4 != 2) {
-            arenaWorld.getBlockAt(x, floorY + WALL_HEIGHT + 1, z).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
+            arenaWorld.getBlockAt(x, floorY + WALL_HEIGHT, z).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
         }
         if (t % 16 == 0) {
-            arenaWorld.getBlockAt(x, floorY + WALL_HEIGHT + 1, z).setType(Material.CRYING_OBSIDIAN, false);
+            arenaWorld.getBlockAt(x, floorY + WALL_HEIGHT, z).setType(Material.CRYING_OBSIDIAN, false);
             arenaWorld.getBlockAt(x, floorY + 6, z).setType(Material.GILDED_BLACKSTONE, false);
         }
     }
