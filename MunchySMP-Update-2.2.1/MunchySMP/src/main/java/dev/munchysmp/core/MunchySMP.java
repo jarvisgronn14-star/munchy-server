@@ -259,6 +259,6 @@ public final class MunchySMP extends JavaPlugin {
 
     public String money(double amount) {
         String symbol = getConfig().getString("settings.currency-symbol", "$");
-        return symbol + compactNumber(amount);
+        return "§a" + symbol + compactNumber(amount);
     }
 }
