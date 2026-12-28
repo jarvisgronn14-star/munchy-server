@@ -45,6 +45,9 @@ commands:
     description: Open and manage player buy orders.
     usage: /orders [create <item> <amount> <price-each>|cancel <id>]
     aliases: [order]
+  survival:
+    description: Return to the Survival world.
+    usage: /survival
   rtp:
     description: Teleport to a random safe location.
     usage: /rtp <overworld|nether|end>
