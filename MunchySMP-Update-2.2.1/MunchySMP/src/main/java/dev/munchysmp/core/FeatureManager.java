@@ -1,6 +1,7 @@
 package dev.munchysmp.core;
 
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.command.*;
@@ -340,12 +341,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 : String.format(Locale.US, "%dm %02ds", minutes, secs);
     }
     private String currentRegion(Player player) {
-        return switch (player.getWorld().getEnvironment()) {
-            case NORMAL -> "Overworld";
-            case NETHER -> "Nether";
-            case THE_END -> "The End";
-            default -> player.getWorld().getName();
-        };
+        return "EU-West";
     }
 
     private void updateScoreboard(Player p) {
@@ -358,13 +354,14 @@ public final class FeatureManager implements CommandExecutor, Listener {
         int kills=p.getStatistic(Statistic.PLAYER_KILLS), deaths=p.getStatistic(Statistic.DEATHS);
         long ticks=p.getStatistic(Statistic.PLAY_ONE_MINUTE), minutes=ticks/1200;
         String playtime=String.format(Locale.US,"%dh %02dm",minutes/60,minutes%60);
-        objective.getScore("§a$ §fMoney: §f"+plugin.money(plugin.economy().balance(p))).setScore(16);
+        objective.getScore("§f" + p.getName()).setScore(17);
+        objective.getScore("§a$ §fMoney: §a"+plugin.money(plugin.economy().balance(p))).setScore(16);
         objective.getScore("§0").setScore(15);
-        objective.getScore("§d✦ §fShards: §f"+MunchySMP.compactNumber(currentShards(p))).setScore(14);
+        objective.getScore("§d✦ §fShards: §d"+MunchySMP.compactNumber(currentShards(p))).setScore(14);
         objective.getScore("§1").setScore(13);
         objective.getScore("§b⚔ §fKills: §f"+kills).setScore(12);
         objective.getScore("§2").setScore(11);
-        objective.getScore("§c☠ §fDeaths: §f"+deaths).setScore(10);
+        objective.getScore("§c☠ §fDeaths: §c"+deaths).setScore(10);
         objective.getScore("§3").setScore(9);
         objective.getScore("§e🔑 §fKeyall: §f"+keyallCountdown()).setScore(8);
         objective.getScore("§4").setScore(7);
@@ -374,7 +371,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         objective.getScore("§bRegion: §f"+currentRegion(p)).setScore(3);
 
         Objective moneyBelow = board.getObjective("moneytag");
-        if (moneyBelow == null) moneyBelow = board.registerNewObjective("moneytag", Criteria.DUMMY, "§f$");
+        if (moneyBelow == null) moneyBelow = board.registerNewObjective("moneytag", Criteria.DUMMY, "§a$");
         moneyBelow.setDisplaySlot(DisplaySlot.BELOW_NAME);
         for (Player online : Bukkit.getOnlinePlayers()) {
             String teamId = "p" + online.getUniqueId().toString().replace("-", "").substring(0, 15);
@@ -382,8 +379,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
             if (team == null) team = board.registerNewTeam(teamId);
             team.setPrefix(rankPrefix(online));
             if (!team.hasEntry(online.getName())) team.addEntry(online.getName());
-            moneyBelow.getScore(online.getName()).setScore((int)Math.max(0, Math.min(Integer.MAX_VALUE,
-                    Math.round(plugin.economy().balance(online)))));
+            double balance = plugin.economy().balance(online);
+            org.bukkit.scoreboard.Score moneyScore = moneyBelow.getScore(online.getName());
+            moneyScore.setScore((int)Math.max(0, Math.min(Integer.MAX_VALUE, Math.round(balance))));
+            moneyScore.setNumberFormat(NumberFormat.fixed(Component.text(MunchySMP.compactNumber(balance))));
         }
         p.setScoreboard(board);
     }
