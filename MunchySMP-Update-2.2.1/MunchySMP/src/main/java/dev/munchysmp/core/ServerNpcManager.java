@@ -105,8 +105,23 @@ public final class ServerNpcManager implements CommandExecutor, TabCompleter, Li
         spawned.add(entity);
     }
 
+    private void removeExistingInChunk(Location location, String type) {
+        // Entities in unloaded chunks are not returned by the startup-wide scan.
+        // Load the configured location's chunk and remove matching persistent displays
+        // before spawning replacements, preventing duplicates after a restart.
+        for (Entity entity : location.getChunk().getEntities()) {
+            String existingType = entity.getPersistentDataContainer().get(typeKey, PersistentDataType.STRING);
+            if (type.equals(existingType)
+                    && entity.getPersistentDataContainer().has(markerKey, PersistentDataType.BYTE)) {
+                entity.remove();
+                spawned.remove(entity);
+            }
+        }
+    }
+
     private void spawnBoard(String type, Location base) {
         if (base == null || base.getWorld() == null) return;
+        removeExistingInChunk(base, "board:" + type);
         TextDisplay display = base.getWorld().spawn(base.clone().add(0, 1.8, 0), TextDisplay.class);
         display.setBillboard(TextDisplay.Billboard.CENTER);
         display.setAlignment(TextDisplay.TextAlignment.CENTER);
@@ -145,6 +160,7 @@ public final class ServerNpcManager implements CommandExecutor, TabCompleter, Li
 
     private void spawnRtp(Location location) {
         if (location == null || location.getWorld() == null) return;
+        removeExistingInChunk(location, "rtp");
         ArmorStand stand = location.getWorld().spawn(location, ArmorStand.class);
         stand.setVisible(true);
         stand.setGravity(false);
