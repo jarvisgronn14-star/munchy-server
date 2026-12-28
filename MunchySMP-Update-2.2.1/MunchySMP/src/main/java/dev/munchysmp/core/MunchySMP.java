@@ -157,6 +157,42 @@ public final class MunchySMP extends JavaPlugin {
             "FLINT_AND_STEEL=20", "FISHING_ROD=20", "BOW=25", "CROSSBOW=40", "SHIELD=40",
             "TURTLE_HELMET=100"
         };
+        // MunchySMP custom high-value sell catalogue (per item).
+        String[] customWorthPrices = {
+            "NETHERITE_BLOCK=42000", "NETHERITE_INGOT=4750", "NETHER_STAR=4000",
+            "ENCHANTED_GOLDEN_APPLE=3750", "BEACON=3000", "ELYTRA=2000", "MACE=1500",
+            "NETHERITE_CHESTPLATE=1400", "DIAMOND_BLOCK=1200", "NETHERITE_LEGGINGS=1200",
+            "NETHERITE_SCRAP=1000", "ANCIENT_DEBRIS=1000", "DRAGON_EGG=100000",
+            "NETHERITE_HELMET=900", "HEAVY_CORE=800", "NETHERITE_BOOTS=720",
+            "NETHERITE_AXE=540", "NETHERITE_PICKAXE=540", "SHULKER_BOX=400",
+            "WITHER_SKELETON_SKULL=400", "NETHERITE_HOE=360", "NETHERITE_SWORD=360",
+            "DIAMOND_CHESTPLATE=320", "DIAMOND_LEGGINGS=290", "GOLD_BLOCK=205",
+            "CONDUIT=200", "DIAMOND_HELMET=200", "SHULKER_SHELL=200",
+            "NETHERITE_SHOVEL=180", "DIAMOND_BOOTS=160", "RAW_GOLD_BLOCK=150",
+            "TRIDENT=150", "DEEPSLATE_DIAMOND_ORE=140", "DIAMOND=140", "DIAMOND_ORE=140",
+            "DIAMOND_AXE=120", "DIAMOND_PICKAXE=120", "RAW_IRON_BLOCK=100", "ANVIL=100",
+            "ENCHANTING_TABLE=100", "TOTEM_OF_UNDYING=100", "GOLDEN_APPLE=90",
+            "DIAMOND_HOE=80", "DIAMOND_SWORD=80", "HEART_OF_THE_SEA=80",
+            "CHIPPED_ANVIL=60", "RECOVERY_COMPASS=60", "GOLDEN_CHESTPLATE=50",
+            "GOLDEN_LEGGINGS=50", "CHAINMAIL_CHESTPLATE=40", "COPPER_BLOCK=40",
+            "CHAINMAIL_LEGGINGS=40", "CREEPER_HEAD=40", "DIAMOND_HORSE_ARMOR=40",
+            "DIAMOND_SHOVEL=40", "DRAGON_HEAD=40", "IRON_CHESTPLATE=40",
+            "JUKEBOX=40", "NAUTILUS_SHELL=40", "NETHERITE_UPGRADE_SMITHING_TEMPLATE=40",
+            "PIGLIN_HEAD=40", "SKELETON_SKULL=40", "ZOMBIE_HEAD=40",
+            "EXPOSED_COPPER=40", "OXIDIZED_COPPER=40", "WAXED_COPPER_BLOCK=40",
+            "WAXED_EXPOSED_COPPER=40", "WAXED_WEATHERED_COPPER=40",
+            "WAXED_OXIDIZED_COPPER=40", "WEATHERED_COPPER=40"
+        };
+        for (String entry : customWorthPrices) {
+            String[] parts = entry.split("=", 2);
+            getConfig().set("worth." + parts[0].toLowerCase(java.util.Locale.ROOT),
+                    Double.parseDouble(parts[1]));
+        }
+        String[] shulkerColours = {"WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME",
+                "PINK", "GRAY", "LIGHT_GRAY", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK"};
+        for (String colour : shulkerColours) {
+            getConfig().set("worth." + colour.toLowerCase(java.util.Locale.ROOT) + "_shulker_box", 400.00);
+        }
         for (String entry : prices) {
             String[] parts = entry.split("=", 2);
             getConfig().set("worth." + parts[0].toLowerCase(java.util.Locale.ROOT),
@@ -232,7 +268,7 @@ public final class MunchySMP extends JavaPlugin {
     }
 
     public double worth(org.bukkit.Material material) {
-        if (material == null || material.isAir() || !material.isItem() || material == org.bukkit.Material.DRAGON_EGG) return -1.0;
+        if (material == null || material.isAir() || !material.isItem()) return -1.0;
         String key = "worth." + material.name().toLowerCase(java.util.Locale.ROOT);
         if (getConfig().contains(key)) return getConfig().getDouble(key, -1.0);
         return Math.max(0.0, getConfig().getDouble("worth.default-price", 0.05));
