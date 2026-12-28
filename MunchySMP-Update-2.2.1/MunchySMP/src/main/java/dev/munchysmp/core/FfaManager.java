@@ -188,7 +188,7 @@ public final class FfaManager implements CommandExecutor, Listener {
         maxZ = minZ + SIZE - 1;
         floorY = centre.getBlockY() - 1;
 
-        if (floorY - 4 < arenaWorld.getMinHeight() || floorY + WALL_HEIGHT + 2 >= arenaWorld.getMaxHeight()) {
+        if (floorY - 103 < arenaWorld.getMinHeight() || floorY + WALL_HEIGHT + 2 >= arenaWorld.getMaxHeight()) {
             generating = false;
             send(player, "§cThere is not enough build height at this location. Choose a lower or higher safe area.");
             return;
@@ -200,7 +200,7 @@ public final class FfaManager implements CommandExecutor, Listener {
         send(player, "§eGenerating the 300×300 arena. This may take a little while; please stay nearby.");
 
         final long plane = (long) SIZE * SIZE;
-        final long total = plane * (CLEAR_HEIGHT + 5L);
+        final long total = plane * (CLEAR_HEIGHT + 104L);
         final long[] cursor = {0L};
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
             int processed = 0;
@@ -212,17 +212,20 @@ public final class FfaManager implements CommandExecutor, Listener {
                 int z = minZ + (int) (within / SIZE);
                 int y;
                 Material material;
-                if (layer == 0) {
-                    y = floorY - 4;
-                    material = Material.BEDROCK;
-                } else if (layer <= 3) {
-                    y = floorY - (4 - layer);
-                    material = Material.STONE;
-                } else if (layer == 4) {
-                    y = floorY;
+                if (layer <= 2) {
+                    y = floorY - layer;
                     material = Material.DIRT;
+                } else if (layer <= 52) {
+                    y = floorY - layer;
+                    material = Material.STONE;
+                } else if (layer <= 102) {
+                    y = floorY - layer;
+                    material = Material.DEEPSLATE;
+                } else if (layer == 103) {
+                    y = floorY - 103;
+                    material = Material.BEDROCK;
                 } else {
-                    y = floorY + layer - 4;
+                    y = floorY + layer - 103;
                     material = Material.AIR;
                 }
                 arenaWorld.getBlockAt(x, y, z).setType(material, false);
@@ -427,7 +430,7 @@ public final class FfaManager implements CommandExecutor, Listener {
                 && location.getWorld().equals(arenaWorld)
                 && location.getBlockX() >= minX && location.getBlockX() <= maxX
                 && location.getBlockZ() >= minZ && location.getBlockZ() <= maxZ
-                && location.getBlockY() >= floorY - 4 && location.getBlockY() <= floorY + MAX_PLAYER_HEIGHT + 10;
+                && location.getBlockY() >= floorY - 103 && location.getBlockY() <= floorY + MAX_PLAYER_HEIGHT + 10;
     }
 
     private boolean inPlayableArea(Location location) {
