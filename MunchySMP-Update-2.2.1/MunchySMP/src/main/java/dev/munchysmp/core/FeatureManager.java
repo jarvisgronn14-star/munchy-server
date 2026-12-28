@@ -8,6 +8,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -17,6 +18,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.BanList;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -1323,6 +1325,34 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 || player.getGameMode() == GameMode.SPECTATOR) return;
         if (player.isFlying()) player.setFlying(false);
         if (player.getAllowFlight()) player.setAllowFlight(false);
+    }
+
+    // Consolidate nearby identical block drops so partial stacks are filled before new stacks remain.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemSpawn(ItemSpawnEvent event) {
+        Item spawned = event.getEntity();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!spawned.isValid() || spawned.isDead()) return;
+            ItemStack stack = spawned.getItemStack();
+            int remaining = stack.getAmount();
+            for (org.bukkit.entity.Entity nearby : spawned.getNearbyEntities(1.5, 1.5, 1.5)) {
+                if (!(nearby instanceof Item other) || other.equals(spawned) || !other.isValid()) continue;
+                ItemStack existing = other.getItemStack();
+                if (!existing.isSimilar(stack) || existing.getAmount() >= existing.getMaxStackSize()) continue;
+                int moved = Math.min(remaining, existing.getMaxStackSize() - existing.getAmount());
+                existing.setAmount(existing.getAmount() + moved);
+                other.setItemStack(existing);
+                remaining -= moved;
+                if (remaining <= 0) {
+                    spawned.remove();
+                    return;
+                }
+            }
+            if (remaining != stack.getAmount()) {
+                stack.setAmount(remaining);
+                spawned.setItemStack(stack);
+            }
+        });
     }
 
     @EventHandler public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) { recentTeleport.put(event.getPlayer().getUniqueId(), System.currentTimeMillis()); }
