@@ -567,7 +567,7 @@ public final class FfaManager implements CommandExecutor, Listener {
         boolean member = fighters.contains(player.getUniqueId());
         if (member) {
             if (!inFootprint(to) || to.getBlockY() > floorY + MAX_PLAYER_HEIGHT
-                    || to.getBlockY() < floorY - 1) {
+                    || to.getBlockY() < arenaWorld.getMinHeight()) {
                 event.setTo(event.getFrom());
                 player.sendActionBar("§cYou cannot leave the FFA arena!");
             }
