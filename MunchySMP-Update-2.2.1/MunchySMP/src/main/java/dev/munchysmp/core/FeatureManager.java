@@ -406,8 +406,13 @@ public final class FeatureManager implements CommandExecutor, Listener {
         String sub = args.length == 0 ? "go" : args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("go")) {
             World world = Bukkit.getWorld(plugin.getConfig().getString("afk-spawn.world", ""));
-            if (world == null) { p.sendMessage(plugin.message("&cAFK spawn is not set. Use /afkset.")); return true; }
-            Location dest = new Location(world, plugin.getConfig().getDouble("afk-spawn.x"), plugin.getConfig().getDouble("afk-spawn.y"), plugin.getConfig().getDouble("afk-spawn.z"), (float)plugin.getConfig().getDouble("afk-spawn.yaw"), (float)plugin.getConfig().getDouble("afk-spawn.pitch"));
+            Location dest;
+            if (world == null || !plugin.worlds().isSpawn(world)) {
+                dest = plugin.worlds().spawnWorld().getSpawnLocation();
+                p.sendMessage(plugin.message("&eYour AFK location needs to be reset in the Spawn world. An AFK spot in Spawn will be used for now."));
+            } else {
+                dest = new Location(world, plugin.getConfig().getDouble("afk-spawn.x"), plugin.getConfig().getDouble("afk-spawn.y"), plugin.getConfig().getDouble("afk-spawn.z"), (float)plugin.getConfig().getDouble("afk-spawn.yaw"), (float)plugin.getConfig().getDouble("afk-spawn.pitch"));
+            }
             afk.add(p.getUniqueId()); resetAfkTimer(p.getUniqueId().toString());
             p.teleportAsync(dest).thenAccept(ok -> Bukkit.getScheduler().runTask(plugin, () -> { if (ok && p.isOnline()) p.sendMessage(plugin.message("&dYou are now AFK. Stay inside the reward area to earn shards.")); }));
             return true;
@@ -416,6 +421,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if (sub.equals("pos1") || sub.equals("pos2")) {
             if (!allowed(sender, "munchysmp.admin")) return true;
             Location l = p.getLocation();
+            if (!plugin.worlds().isSpawn(l.getWorld())) { p.sendMessage(plugin.message("&cSet the AFK area inside the Spawn world. Use /spawn first.")); return true; }
             String key = "afk-area." + sub;
             plugin.getConfig().set(key + ".world", l.getWorld().getName());
             plugin.getConfig().set(key + ".x", l.getBlockX());
@@ -769,8 +775,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 return true;
             }
             case "afk" -> { return afkCommand(sender, args); }
-            case "afkset" -> { if (!allowed(sender, "munchysmp.admin")) return true; if (!(sender instanceof Player p)) return true; Location l=p.getLocation(); plugin.getConfig().set("afk-spawn.world",l.getWorld().getName()); plugin.getConfig().set("afk-spawn.x",l.getX()); plugin.getConfig().set("afk-spawn.y",l.getY()); plugin.getConfig().set("afk-spawn.z",l.getZ()); plugin.getConfig().set("afk-spawn.yaw",l.getYaw()); plugin.getConfig().set("afk-spawn.pitch",l.getPitch()); plugin.saveConfig(); p.sendMessage(plugin.message("&aAFK teleport location set.")); return true; }
-            case "spawn" -> { if(!(sender instanceof Player p))return true;if(args.length>0&&args[0].equalsIgnoreCase("addshulker")){if(!allowed(sender,"munchysmp.admin"))return true;String tier=args.length>1?args[1]:"common";rewardShulkers.tag(p,tier);return true;}World world=Bukkit.getWorlds().get(0);p.teleport(world.getSpawnLocation());p.sendMessage("§aTeleported to spawn. Staff can tag a filled shulker with /spawn addshulker.");return true; }
+            case "afkset" -> { if (!allowed(sender, "munchysmp.admin")) return true; if (!(sender instanceof Player p)) return true; Location l=p.getLocation(); if (!plugin.worlds().isSpawn(l.getWorld())) { p.sendMessage(plugin.message("&cStand at the AFK spot in the Spawn world before using /afkset.")); return true; } plugin.getConfig().set("afk-spawn.world",l.getWorld().getName()); plugin.getConfig().set("afk-spawn.x",l.getX()); plugin.getConfig().set("afk-spawn.y",l.getY()); plugin.getConfig().set("afk-spawn.z",l.getZ()); plugin.getConfig().set("afk-spawn.yaw",l.getYaw()); plugin.getConfig().set("afk-spawn.pitch",l.getPitch()); plugin.saveConfig(); p.sendMessage(plugin.message("&aAFK teleport location set in Spawn.")); return true; }
+            case "spawn" -> { if(!(sender instanceof Player p))return true;if(args.length>0&&args[0].equalsIgnoreCase("addshulker")){if(!allowed(sender,"munchysmp.admin"))return true;String tier=args.length>1?args[1]:"common";rewardShulkers.tag(p,tier);return true;}p.teleportAsync(plugin.worlds().spawnWorld().getSpawnLocation());p.sendMessage("§aTeleported to the Spawn world. Staff can tag a filled shulker with /spawn addshulker.");return true; }
             case "sharddrill" -> { if(!allowed(sender,"munchysmp.admin"))return true;if(!(sender instanceof Player p))return true;ItemStack drill=new ItemStack(Material.NETHERITE_PICKAXE);ItemMeta meta=drill.getItemMeta();meta.setDisplayName("§5Shard Drill");meta.setLore(List.of("§7Mines a 3x3 area", "§7Durability: 2500", "§dMunchySMP special tool"));meta.setUnbreakable(true);meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "shard_drill_damage"), PersistentDataType.INTEGER, 0);meta.addEnchant(Enchantment.EFFICIENCY,5,true);meta.addEnchant(Enchantment.UNBREAKING,3,true);drill.setItemMeta(meta);p.getInventory().addItem(drill);p.sendMessage("§aShard Drill given.");return true; }
             default -> { return false; }
         }
