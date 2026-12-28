@@ -461,9 +461,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private long afkRate(Player p) {
         String rank = ranks.getOrDefault(p.getUniqueId(), "default").toLowerCase(Locale.ROOT);
         return switch (rank) {
-            case "owner", "dev", "pig+", "media+" -> 4L;
-            case "pig", "helper", "srhelper", "mod", "srmod", "admin", "sradmin" -> 3L;
-            case "vip", "elite", "prime", "media" -> 2L;
+            case "owner", "dev", "pig+" -> 4L;
+            case "pig", "media", "media+" -> 3L;
+            case "vip", "elite", "prime" -> 2L;
             default -> 1L;
         };
     }
