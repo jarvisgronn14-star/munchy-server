@@ -462,6 +462,23 @@ public final class FfaManager implements CommandExecutor, Listener {
         changedBlocks.putIfAbsent(blockKey(block), original.clone());
     }
 
+    /** Returns a random safe landing spot inside the configured FFA arena. */
+    public Location randomTeleportLocation() {
+        if (!configured || generating || resetting || arenaWorld == null) return null;
+        int margin = 15;
+        for (int attempt = 0; attempt < 30; attempt++) {
+            int x = minX + margin + random.nextInt(SIZE - margin * 2);
+            int z = minZ + margin + random.nextInt(SIZE - margin * 2);
+            Location landing = new Location(arenaWorld, x + 0.5, floorY + 1.0, z + 0.5);
+            if (arenaWorld.getBlockAt(x, floorY, z).getType().isSolid()
+                    && arenaWorld.getBlockAt(x, floorY + 1, z).isPassable()
+                    && arenaWorld.getBlockAt(x, floorY + 2, z).isPassable()) {
+                return landing;
+            }
+        }
+        return null;
+    }
+
     private void join(Player player) {
         if (!configured || generating || resetting || arenaWorld == null) {
             send(player, "§cThe FFA arena is not ready right now.");
