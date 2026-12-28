@@ -1,6 +1,7 @@
 package dev.munchysmp.core;
 
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 
@@ -21,12 +22,12 @@ public final class PayCommand implements CommandExecutor {
             player.sendMessage(plugin.message("&eUsage: &f/pay <player> <amount>"));
             return true;
         }
-        Player target = Bukkit.getPlayerExact(args[0]);
-        if (target == null) {
-            player.sendMessage(plugin.message("&cThat player must be online."));
+        OfflinePlayer target = Bukkit.getOfflinePlayer(args[0]);
+        if (!target.isOnline() && !target.hasPlayedBefore()) {
+            player.sendMessage(plugin.message("&cThat player has never joined the server."));
             return true;
         }
-        if (target.equals(player)) {
+        if (target.getUniqueId().equals(player.getUniqueId())) {
             player.sendMessage(plugin.message("&cYou cannot pay yourself."));
             return true;
         }
@@ -48,7 +49,9 @@ public final class PayCommand implements CommandExecutor {
         }
         plugin.economy().deposit(target, amount);
         player.sendMessage(plugin.message("&aYou paid &e" + target.getName() + " " + plugin.money(amount) + "&a."));
-        target.sendMessage(plugin.message("&aYou received &e" + plugin.money(amount) + " &afrom &e" + player.getName() + "&a."));
+        if (target.isOnline()) {
+            target.getPlayer().sendMessage(plugin.message("&aYou received &e" + plugin.money(amount) + " &afrom &e" + player.getName() + "&a."));
+        }
         return true;
     }
 }
