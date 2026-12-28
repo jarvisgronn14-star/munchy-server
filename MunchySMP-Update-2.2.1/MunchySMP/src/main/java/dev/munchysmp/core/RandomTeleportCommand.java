@@ -20,7 +20,8 @@ public final class RandomTeleportCommand implements CommandExecutor, Listener {
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) { sender.sendMessage(plugin.message("&cPlayers only.")); return true; }
-        if (args.length == 0) { openMenu(player); return true; }
+        if (args.length == 0) { teleport(player, "overworld"); return true; }
+        if (args[0].equalsIgnoreCase("menu")) { openMenu(player); return true; }
         teleport(player, args[0].toLowerCase(Locale.ROOT)); return true;
     }
     private void openMenu(Player player) {
@@ -53,25 +54,12 @@ public final class RandomTeleportCommand implements CommandExecutor, Listener {
             default -> null;
         };
         if (environment == null) { player.sendMessage(plugin.message("&eUsage: /rtp <overworld|nether|end>")); return; }
-        World currentWorld = player.getWorld();
-        World world = environment == currentWorld.getEnvironment()
-                ? currentWorld
+        // Overworld RTP always targets the dedicated Survival world, regardless of
+        // whether the player started in Spawn, AFK, FFA, or another world.
+        World world = environment == World.Environment.NORMAL
+                ? plugin.worlds().survivalWorld()
                 : Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == environment).findFirst().orElse(null);
         if (world == null) { player.sendMessage(plugin.message("&cThat dimension is not loaded on this server.")); return; }
-
-        // In the dedicated FFA world, keep random teleports inside the arena boundaries.
-        if (environment == World.Environment.NORMAL && world.equals(plugin.worlds().ffaWorld())) {
-            Location arenaLanding = plugin.ffa().randomTeleportLocation();
-            if (arenaLanding == null) {
-                player.sendMessage(plugin.message("&cThe FFA arena is not ready for random teleport."));
-                return;
-            }
-            player.sendMessage(plugin.message("&aFinding a safe random location inside the FFA arena..."));
-            player.teleportAsync(arenaLanding).thenAccept(ok -> {
-                if (!ok && player.isOnline()) player.sendMessage(plugin.message("&cTeleport failed. Try again."));
-            });
-            return;
-        }
         int radius = switch (environment) {
             case NORMAL -> Math.max(100, plugin.getConfig().getInt("rtp.overworld-radius", 50000));
             case NETHER -> Math.max(100, plugin.getConfig().getInt("rtp.nether-radius", 20000));
