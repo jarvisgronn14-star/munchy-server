@@ -5,6 +5,9 @@ api-version: '1.21'
 author: MunchySMP
 description: MunchySMP economy, shop, staff and shard drill foundation.
 commands:
+  fly:
+    description: Toggle flight while in the Spawn world.
+    usage: /fly
   ffa:
     description: Join and manage the Crystal PvP free-for-all arena.
     usage: /ffa [leave|setup|reset|info]
