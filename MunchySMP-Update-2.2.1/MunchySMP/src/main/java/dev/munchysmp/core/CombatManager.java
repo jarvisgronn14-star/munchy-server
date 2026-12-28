@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CombatManager implements Listener {
     private static final long TAG_MS = 20_000L;
     private final JavaPlugin plugin;
-    private final Map<UUID, Long> taggedUntil = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> taggedUntil = new ConcurrentHashMap<>();
     private BukkitTask ticker;
 
     public CombatManager(JavaPlugin plugin) {
@@ -45,6 +45,16 @@ public final class CombatManager implements Listener {
         if (damager == null || damager.equals(victim) || event.getFinalDamage() <= 0) return;
         tag(victim);
         tag(damager);
+    }
+
+    public static boolean isInCombat(UUID playerId) {
+        Long expiry = taggedUntil.get(playerId);
+        if (expiry == null) return false;
+        if (expiry <= System.currentTimeMillis()) {
+            taggedUntil.remove(playerId);
+            return false;
+        }
+        return true;
     }
 
     private void tag(Player player) {
