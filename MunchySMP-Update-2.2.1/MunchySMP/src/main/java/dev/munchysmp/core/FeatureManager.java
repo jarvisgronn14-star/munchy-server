@@ -14,6 +14,7 @@ import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -43,6 +44,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private final RewardShulkerManager rewardShulkers;
     private final ExpandedEnderChestManager expandedEnderChests;
     private final Map<UUID, Boolean> staffMode = new HashMap<>();
+    private final Map<UUID, String> staffPermCommandBypass = new HashMap<>();
+    private final Map<UUID, Integer> staffPermPages = new HashMap<>();
     private final Set<UUID> frozen = new HashSet<>();
     private final Set<UUID> vanished = new HashSet<>();
     private final Set<UUID> drilling = new HashSet<>();
@@ -151,7 +154,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
         return sender.hasPermission("munchysmp.owner") || sender.hasPermission("munchysmp.dev");
     }
     private boolean allowed(CommandSender sender, String permission) {
-        if (isOwnerOrDev(sender) || sender.hasPermission(permission)) return true;
+        if (isOwnerOrDev(sender)) return true;
+        if (sender instanceof Player player && staffPermCommandBypass.containsKey(player.getUniqueId())) return true;
+        if (sender.hasPermission(permission)) return true;
         sender.sendMessage(plugin.message("&cNo permission."));
         return false;
     }
@@ -260,6 +265,38 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 MunchySMP.color("&f&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
                 ""
         );
+    }
+
+    private String canonicalPluginCommand(String label) {
+        String normalized = label.toLowerCase(Locale.ROOT);
+        for (String name : plugin.getDescription().getCommands().keySet()) {
+            if (name.equalsIgnoreCase(normalized)) return name.toLowerCase(Locale.ROOT);
+            org.bukkit.command.PluginCommand registered = plugin.getCommand(name);
+            if (registered != null && registered.getAliases().stream().anyMatch(alias -> alias.equalsIgnoreCase(normalized)))
+                return name.toLowerCase(Locale.ROOT);
+        }
+        return null;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPlayerCommandPermission(PlayerCommandPreprocessEvent event) {
+        String message = event.getMessage();
+        if (message.length() < 2) return;
+        String label = message.substring(1).split("\\s+", 2)[0];
+        int namespace = label.indexOf(':');
+        if (namespace >= 0) label = label.substring(namespace + 1);
+        String commandName = canonicalPluginCommand(label);
+        if (commandName == null || isOwnerOrDev(event.getPlayer())) return;
+        String key = "players." + event.getPlayer().getUniqueId() + ".command." + commandName;
+        if (!staffPermissions.contains(key)) return;
+        if (!staffPermissions.getBoolean(key)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage("§cYou do not have permission to use /" + commandName + ".");
+            return;
+        }
+        UUID playerId = event.getPlayer().getUniqueId();
+        staffPermCommandBypass.put(playerId, commandName);
+        Bukkit.getScheduler().runTask(plugin, () -> staffPermCommandBypass.remove(playerId, commandName));
     }
 
     @EventHandler public void onMaintenancePreLogin(AsyncPlayerPreLoginEvent event) {
@@ -729,27 +766,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 sender.sendMessage("§8Client-reported details can be hidden or spoofed.");
                 return true;
             }
-            case "ipcheck" -> {
-                if(!allowedCommand(sender,cmd,"munchysmp.owner")) return true;
-                if(args.length!=1){sender.sendMessage("§e/ipcheck <player>");return true;}
-                OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]); String id=target.getUniqueId().toString();
-                String ip = connectionLog.getString(id+".ip","No IP record");
-                sender.sendMessage("§dLast recorded IP for §f"+target.getName()+"§d: §f"+ip);
-                if (!ip.equals("No IP record") && !ip.equalsIgnoreCase("Unavailable")) {
-                    sender.sendMessage("§dOther accounts recorded on this IP:");
-                    int matches = 0;
-                    for (String otherId : connectionLog.getKeys(false)) {
-                        if (otherId.equals(id) || !ip.equals(connectionLog.getString(otherId + ".ip", ""))) continue;
-                        String otherName = connectionLog.getString(otherId + ".name", "Unknown");
-                        sender.sendMessage("§7- §f" + otherName + (Bukkit.getPlayer(UUID.fromString(otherId)) != null ? " §a(online)" : " §8(offline)"));
-                        matches++;
-                    }
-                    if (matches == 0) sender.sendMessage("§7No other recorded accounts on this IP.");
-                }
-                sender.sendMessage("§8Only accounts previously seen by this server can be listed.");
-                return true;
-            }
-            case "ipban" -> {
+ipcheck case            case "ipban" -> {
                 if(!allowedCommand(sender,cmd,"munchysmp.mod")) return true;
                 if(args.length<1){sender.sendMessage("§e/ipban <player> [reason]");return true;}
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);
@@ -767,7 +784,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 sender.sendMessage("§aIP-banned "+target.getName()+" using last recorded IP "+ip+".");
                 return true;
             }
-            case "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history" -> { if(!allowed(sender,"munchysmp.mod"))return true;return punishment(sender,cmd,args); }
+            case "ban", "tempban", "kick", "mute", "tempmute", "unban", "unmute", "warn", "history" -> { if(!allowedCommand(sender,cmd,"munchysmp.mod"))return true;return punishment(sender,cmd,args); }
             case "staffchat" -> { if(!allowed(sender,"munchysmp.staff"))return true;if(args.length==0){sender.sendMessage("§e/staffchat <message>");return true;}String msg=String.join(" ",args);String line="§5[STAFF] §d"+sender.getName()+"§7: §f"+msg;for(Player p:Bukkit.getOnlinePlayers())if(p.hasPermission("munchysmp.staff")||p.isOp())p.sendMessage(line);return true; }
             case "invsee" -> { if(!allowed(sender,"munchysmp.mod"))return true;if(!(sender instanceof Player p)||args.length!=1)return true;Player t=Bukkit.getPlayerExact(args[0]);if(t==null){p.sendMessage("§cPlayer not online.");return true;}p.openInventory(t.getInventory());return true; }
             case "enderchest", "ec" -> {
@@ -1129,7 +1146,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private static final String PLAYER_PERMS_PREFIX = "§5§lPlayer Permissions: §d";
     private final Map<UUID, UUID> staffPermTargets = new HashMap<>();
-    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.clientinfo", "command.ipcheck", "command.ipban", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.tabip", "command.sharddrill");
+    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.fly", "command.ffa", "command.worth", "command.sell", "command.bal", "command.pay", "command.ah", "command.bounty", "command.sethome", "command.home", "command.delhome", "command.menu", "command.orders", "command.survival", "command.rtp", "command.crates", "command.keyall", "command.multipliers", "command.stats", "command.tpa", "command.tpahere", "command.tpaccept", "command.tpdeny", "command.tpcancel", "command.tpatoggle", "command.settings", "command.protect", "command.chunkypregen", "command.munchysmp", "command.staffperms", "command.maintenance", "command.remove", "command.setrank", "command.delrank", "command.rank", "command.ftp", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.shop", "command.blocks", "command.sharddrill", "command.afk", "command.spawn", "command.shards", "command.eco", "command.kit", "command.leaderboard", "command.npc", "command.baltop", "command.lead", "command.tabip", "command.clientinfo", "command.ipban", "command.afkset", "command.playershop", "command.spawner", "command.ipcheck");
     private void openStaffPermsHome(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, STAFF_PERMS_HOME);
         int slot = 0;
@@ -1149,21 +1166,27 @@ public final class FeatureManager implements CommandExecutor, Listener {
     }
     private void openStaffPermsPlayer(Player staff, Player target) {
         staffPermTargets.put(staff.getUniqueId(), target.getUniqueId());
+        int page = Math.max(0, Math.min(staffPermPages.getOrDefault(staff.getUniqueId(), 0), (EDITABLE_PERMS.size() - 1) / 45));
+        staffPermPages.put(staff.getUniqueId(), page);
         Inventory inv = Bukkit.createInventory(null, 54, PLAYER_PERMS_PREFIX + target.getName());
-        for (int i = 0; i < EDITABLE_PERMS.size(); i++) {
-            String perm = EDITABLE_PERMS.get(i);
+        int start = page * 45;
+        int end = Math.min(start + 45, EDITABLE_PERMS.size());
+        for (int index = start; index < end; index++) {
+            String perm = EDITABLE_PERMS.get(index);
             String key = "players." + target.getUniqueId() + "." + perm;
             boolean rankDefault = target.hasPermission("munchysmp." + perm);
             boolean override = staffPermissions.contains(key);
             boolean enabled = override ? staffPermissions.getBoolean(key) : rankDefault;
             String state = override ? "Custom override" : "Rank default";
-            inv.setItem(i, item(enabled ? Material.LIME_DYE : Material.GRAY_DYE,
+            inv.setItem(index - start, item(enabled ? Material.LIME_DYE : Material.GRAY_DYE,
                     (enabled ? "&a" : "&c") + perm.toUpperCase(Locale.ROOT),
                     "&7Permission: &fmunchysmp." + perm,
                     "&7Status: " + (enabled ? "&aON" : "&cOFF"),
                     "&7" + state, "&eClick to toggle."));
         }
-        inv.setItem(49, item(Material.ARROW, "&eBack", "&7Return to online players."));
+        if (page > 0) inv.setItem(45, item(Material.ARROW, "&ePrevious page"));
+        inv.setItem(49, item(Material.BARRIER, "&eBack", "&7Return to online players.", "&7Page " + (page + 1)));
+        if (end < EDITABLE_PERMS.size()) inv.setItem(53, item(Material.ARROW, "&eNext page"));
         staff.openInventory(inv);
     }
     @EventHandler public void onInventoryClick(InventoryClickEvent e) {
@@ -1186,7 +1209,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 String display = ChatColor.stripColor(selected.getItemMeta().getDisplayName()).toLowerCase(Locale.ROOT);
                 UUID targetId = staffPermTargets.get(staffPlayer.getUniqueId());
                 Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
-                if (display.equals("back")) { openStaffPermsHome(staffPlayer); return; }
+                if (display.equals("back")) { staffPermPages.remove(staffPlayer.getUniqueId()); openStaffPermsHome(staffPlayer); return; }
+                if (display.equals("previous page")) { staffPermPages.put(staffPlayer.getUniqueId(), Math.max(0, staffPermPages.getOrDefault(staffPlayer.getUniqueId(), 0) - 1)); if (target != null) openStaffPermsPlayer(staffPlayer, target); return; }
+                if (display.equals("next page")) { staffPermPages.put(staffPlayer.getUniqueId(), staffPermPages.getOrDefault(staffPlayer.getUniqueId(), 0) + 1); if (target != null) openStaffPermsPlayer(staffPlayer, target); return; }
                 if (target == null) { staffPlayer.sendMessage("§cThat player is no longer online."); openStaffPermsHome(staffPlayer); return; }
                 String perm = display;
                 if (EDITABLE_PERMS.contains(perm)) {
