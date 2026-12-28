@@ -5,6 +5,9 @@ api-version: '1.21'
 author: MunchySMP
 description: MunchySMP economy, shop, staff and shard drill foundation.
 commands:
+  ffa:
+    description: Join and manage the Crystal PvP free-for-all arena.
+    usage: /ffa [leave|setup|reset|info]
   worth:
     description: Check the sell value of an item, your hand, or your inventory.
     usage: /worth [item|hand|inventory]
