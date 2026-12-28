@@ -136,8 +136,8 @@ public final class FfaManager implements CommandExecutor, Listener {
                 return true;
             }
             if (args.length < 2 || !args[1].equalsIgnoreCase("confirm")) {
-                send(player, "§cWARNING: This permanently clears the generated 100×100 FFA arena area from bedrock to its roof.");
-                send(player, "§eThe FFA world itself and everything outside the arena boundary will be kept.");
+                send(player, "§cWARNING: This permanently clears a 300×300 area around the FFA arena, from bedrock to the top of the world.");
+                send(player, "§eEverything inside that 300×300 area will be removed. The FFA world itself and everything outside it will be kept.");
                 send(player, "§eRun §f/ffa delete confirm §eto continue.");
                 return true;
             }
@@ -206,9 +206,15 @@ public final class FfaManager implements CommandExecutor, Listener {
 
     private void deleteArena(Player requester) {
         final World world = arenaWorld;
-        final int clearMinX = minX, clearMaxX = maxX, clearMinZ = minZ, clearMaxZ = maxZ;
+        // Reset a full 300×300 square centred on the previous 100×100 arena.
+        final int centreX = (minX + maxX) / 2;
+        final int centreZ = (minZ + maxZ) / 2;
+        final int clearMinX = centreX - 150;
+        final int clearMaxX = clearMinX + 299;
+        final int clearMinZ = centreZ - 150;
+        final int clearMaxZ = clearMinZ + 299;
         final int bottom = world.getMinHeight();
-        final int top = floorY + WALL_HEIGHT + 1;
+        final int top = world.getMaxHeight() - 1;
         generating = true;
         configured = false;
         if (resetTask != null) { resetTask.cancel(); resetTask = null; }
@@ -239,9 +245,9 @@ public final class FfaManager implements CommandExecutor, Listener {
         saveData();
         send(requester, "§eDeleting the FFA arena. Please wait for the completion message before running /ffa setup.");
 
-        // Include both outer barrier edges: min-1 through max+1 is 102 blocks.
-        final long width = clearMaxX - clearMinX + 3L;
-        final long depth = clearMaxZ - clearMinZ + 3L;
+        // Clear every block in the complete 300×300 reset square.
+        final long width = clearMaxX - clearMinX + 1L;
+        final long depth = clearMaxZ - clearMinZ + 1L;
         final long height = top - bottom + 1L;
         final long total = width * depth * height;
         final long[] cursor = {0L};
@@ -249,11 +255,11 @@ public final class FfaManager implements CommandExecutor, Listener {
             int processed = 0;
             while (cursor[0] < total && processed < 2500) {
                 long index = cursor[0]++;
-                int x = clearMinX - 1 + (int) (index % width);
-                int z = clearMinZ - 1 + (int) ((index / width) % depth);
+                int x = clearMinX + (int) (index % width);
+                int z = clearMinZ + (int) ((index / width) % depth);
                 int y = bottom + (int) (index / (width * depth));
                 Block block = world.getBlockAt(x, y, z);
-                // Clear the full arena footprint and its complete perimeter barrier ring.
+                // Clear all blocks in the 300×300 reset area, including any old walls and barriers.
                 block.setType(Material.AIR, false);
                 processed++;
             }
