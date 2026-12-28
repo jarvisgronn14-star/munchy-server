@@ -13,6 +13,7 @@ import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -555,6 +556,28 @@ public final class FeatureManager implements CommandExecutor, Listener {
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String cmd=command.getName().toLowerCase(Locale.ROOT);
         switch (cmd) {
+            case "fly" -> {
+                if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
+                if (!plugin.worlds().isSpawn(p.getWorld())) {
+                    p.sendMessage("§cYou can only use /fly in the Spawn world.");
+                    return true;
+                }
+                if (staffMode.getOrDefault(p.getUniqueId(), false)) {
+                    p.sendMessage("§cDisable staff mode before changing Spawn flight.");
+                    return true;
+                }
+                boolean enable = !p.getAllowFlight();
+                if (enable) {
+                    p.setAllowFlight(true);
+                    p.setFlying(true);
+                    p.sendMessage("§aSpawn flight enabled. Use §f/fly §aagain to turn it off.");
+                } else {
+                    p.setFlying(false);
+                    p.setAllowFlight(false);
+                    p.sendMessage("§cSpawn flight disabled.");
+                }
+                return true;
+            }
             case "staffperms" -> {
                 if (!isOwnerOrDev(sender)) { sender.sendMessage("§cOnly Owner and Dev can manage staff permissions."); return true; }
                 if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
@@ -1290,6 +1313,16 @@ public final class FeatureManager implements CommandExecutor, Listener {
             if(leftover>0){long refund=product.price()*leftover;if(product.shards())setCurrentShards(p,currentShards(p)+refund);else plugin.economy().deposit(p,refund);p.sendMessage("§eInventory space limited the purchase; refunded "+leftover+" item(s).");}
             p.sendMessage("§aPurchased "+(quantity-leftover)+"x "+product.display()+".");
         }
+    }
+
+    @EventHandler public void onChangedWorld(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        if (plugin.worlds().isSpawn(player.getWorld())) return;
+        if (staffMode.getOrDefault(player.getUniqueId(), false)
+                || player.getGameMode() == GameMode.CREATIVE
+                || player.getGameMode() == GameMode.SPECTATOR) return;
+        if (player.isFlying()) player.setFlying(false);
+        if (player.getAllowFlight()) player.setAllowFlight(false);
     }
 
     @EventHandler public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) { recentTeleport.put(event.getPlayer().getUniqueId(), System.currentTimeMillis()); }
