@@ -307,6 +307,8 @@ public final class RegionProtectionManager implements CommandExecutor, Listener 
 
     @EventHandler
     public void onBlockExplode(BlockExplodeEvent event) {
+        // Respawn anchors are intentionally allowed to damage the protected Spawn world.
+        if (event.getBlock().getType() == Material.RESPAWN_ANCHOR) return;
         event.blockList().removeIf(block -> isProtected(block.getLocation()));
     }
 }
