@@ -35,15 +35,18 @@ commands:
   bounty:
     description: Place and view player bounties.
     usage: /bounty <set|list>
-  sethome:
+  homeset:
     description: Set a named home.
-    usage: /sethome [name]
+    usage: /homeset <name>
+  sethome:
+    description: Set a named home (legacy command).
+    usage: /sethome <name>
   home:
-    description: Teleport to a saved home.
+    description: Open your homes GUI or teleport to a named home.
     usage: /home [name]
   delhome:
     description: Delete a saved home.
-    usage: /delhome [name]
+    usage: /delhome <name>
   menu:
     description: Open the main MunchySMP menu.
     aliases: [m] 
