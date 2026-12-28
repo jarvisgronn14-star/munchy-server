@@ -10,6 +10,7 @@ public final class MunchySMP extends JavaPlugin {
     private EconomyManager economy;
     private ServerNpcManager npcManager;
     private ChunkPreGenerationCommand preGeneration;
+    private FfaManager ffaManager;
 
     @Override
     public void onEnable() {
@@ -47,6 +48,8 @@ public final class MunchySMP extends JavaPlugin {
         RegionProtectionManager protection = new RegionProtectionManager(this);
         register("protect", protection);
         getServer().getPluginManager().registerEvents(protection, this);
+        ffaManager = new FfaManager(this);
+        register("ffa", ffaManager);
         OrdersCommand orders = new OrdersCommand(this);
         register("orders", orders);
         getServer().getPluginManager().registerEvents(orders, this);
@@ -239,6 +242,7 @@ public final class MunchySMP extends JavaPlugin {
     public void onDisable() {
         if (npcManager != null) npcManager.shutdown();
         if (preGeneration != null) preGeneration.shutdown();
+        if (ffaManager != null) ffaManager.shutdown();
         if (economy != null) economy.save();
     }
 
