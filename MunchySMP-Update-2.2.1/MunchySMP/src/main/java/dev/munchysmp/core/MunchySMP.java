@@ -250,7 +250,7 @@ public final class MunchySMP extends JavaPlugin {
         double scaled = amount;
         if (abs >= 1_000_000_000_000d) { scaled = amount / 1_000_000_000_000d; suffix = "T"; }
         else if (abs >= 1_000_000_000d) { scaled = amount / 1_000_000_000d; suffix = "B"; }
-        else if (abs >= 1_000_000d) { scaled = amount / 1_000_000d; suffix = "M"; }
+        else if (abs >= 1_000_000d) { scaled = amount / 1_000_000d; suffix = "m"; }
         else if (abs >= 1_000d) { scaled = amount / 1_000d; suffix = "k"; }
         java.text.DecimalFormatSymbols symbols = java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US);
         if (suffix.isEmpty()) return new java.text.DecimalFormat("#,##0.##", symbols).format(amount);
