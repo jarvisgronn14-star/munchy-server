@@ -544,12 +544,16 @@ public final class FfaManager implements CommandExecutor, Listener {
         player.setFallDistance(0);
         player.teleport(destination);
         player.setInvulnerable(false);
-        send(player, "§aYou joined Crystal FFA! §7Your own gear is at risk. Death drops your items.");
+        send(player, "§aYou joined Crystal FFA! §7Your own gear is at risk. You can leave anytime with /ffa leave unless you're in combat.");
         send(player, "§7Use §f/ffa leave §7to leave when you are not in combat.");
     }
 
     private void leave(Player player, boolean message) {
         UUID id = player.getUniqueId();
+        if (fighters.contains(id) && CombatManager.isInCombat(id)) {
+            if (message) send(player, "§cYou cannot leave FFA while in combat! §7Wait until your combat tag expires.");
+            return;
+        }
         if (!fighters.remove(id)) {
             if (message) send(player, "§cYou are not in the FFA arena.");
             return;
