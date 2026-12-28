@@ -50,7 +50,7 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class FfaManager implements CommandExecutor, Listener {
-    private static final int SIZE = 300;
+    private static final int SIZE = 100;
     private static final int HALF = SIZE / 2;
     private static final int CLEAR_HEIGHT = 7;
     private static final int WALL_HEIGHT = 15;
@@ -129,7 +129,7 @@ public final class FfaManager implements CommandExecutor, Listener {
                 player.teleport(centre);
                 pendingSetups.put(player.getUniqueId(), centre);
                 send(player, "§eYou have been sent to the dedicated FFA world.");
-                send(player, "§cSetup clears a 300×300 area around this world's spawn, then builds the arena. Make sure this FFA world is only for the arena.");
+                send(player, "§cSetup clears a 100×100 area around this world's spawn, then builds the arena. Make sure this FFA world is only for the arena.");
                 send(player, "§eWhen ready, run §f/ffa setup confirm§e to create it.");
                 return true;
             }
@@ -167,7 +167,7 @@ public final class FfaManager implements CommandExecutor, Listener {
 
         if (sub.equals("info")) {
             if (!configured) send(player, "§cThe FFA arena has not been set up.");
-            else send(player, "§aArena: §f300×300 §7| §aWorld: §f" + arenaWorld.getName()
+            else send(player, "§aArena: §f100×100 §7| §aWorld: §f" + arenaWorld.getName()
                     + " §7| §aRepair: §fevery 5 minutes");
             return true;
         }
@@ -201,7 +201,7 @@ public final class FfaManager implements CommandExecutor, Listener {
         data.set("arena.enabled", false);
         data.set("changes", null);
         saveData();
-        send(player, "§eGenerating the 300×300 arena. This may take a little while; please stay nearby.");
+        send(player, "§eGenerating the 100×100 arena. This may take a little while; please stay nearby.");
 
         final long plane = (long) SIZE * SIZE;
         final long total = plane * (CLEAR_HEIGHT + 104L);
