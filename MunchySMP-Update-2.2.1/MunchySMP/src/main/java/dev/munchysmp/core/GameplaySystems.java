@@ -79,7 +79,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
             case "shards" -> {
                 if (args.length == 0) {
                     if (!(sender instanceof Player p)) return true;
-                    msg(sender, "&dYour shards: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId())));
+                    msg(sender, "&dYour shards: &d" + MunchySMP.compactNumber(shardBalance(p.getUniqueId())));
                     return true;
                 }
                 boolean privileged = sender.hasPermission("munchysmp.owner") || sender.hasPermission("munchysmp.dev");
@@ -95,7 +95,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
                     long balance = shardBalance(p.getUniqueId());
                     if (Long.MAX_VALUE - balance < amount) { msg(p, "&cThat amount is too large."); return true; }
                     setShards(p.getUniqueId(), balance + amount);
-                    msg(p, "&aAdded " + MunchySMP.compactNumber(amount) + " shards to your balance. New balance: &f" + MunchySMP.compactNumber(shardBalance(p.getUniqueId())));
+                    msg(p, "&aAdded &d" + MunchySMP.compactNumber(amount) + " shards to your balance. New balance: &d" + MunchySMP.compactNumber(shardBalance(p.getUniqueId())));
                     return true;
                 }
                 if (action.equals("take")) {
@@ -120,7 +120,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
                     }
                     setShards(target.getUniqueId(), balance - amount);
                     long remaining = shardBalance(target.getUniqueId());
-                    msg(p, "&aRemoved " + MunchySMP.compactNumber(amount) + " shards from " + target.getName() + ". Their new balance: &f" + MunchySMP.compactNumber(remaining));
+                    msg(p, "&aRemoved &d" + MunchySMP.compactNumber(amount) + " shards from " + target.getName() + ". Their new balance: &d" + MunchySMP.compactNumber(remaining));
                     if (target != p) msg(target, "&c" + MunchySMP.compactNumber(amount) + " shards have been removed from your balance by staff.");
                     return true;
                 }
