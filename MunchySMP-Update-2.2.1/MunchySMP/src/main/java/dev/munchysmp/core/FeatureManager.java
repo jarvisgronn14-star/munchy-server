@@ -766,7 +766,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 sender.sendMessage("§8Client-reported details can be hidden or spoofed.");
                 return true;
             }
-ipcheck case            case "ipban" -> {
+            case "ipban" -> {
                 if(!allowedCommand(sender,cmd,"munchysmp.mod")) return true;
                 if(args.length<1){sender.sendMessage("§e/ipban <player> [reason]");return true;}
                 OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);
