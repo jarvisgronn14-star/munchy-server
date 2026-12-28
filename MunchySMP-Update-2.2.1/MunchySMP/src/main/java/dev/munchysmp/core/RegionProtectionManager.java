@@ -1,6 +1,8 @@
 package dev.munchysmp.core;
 
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Material;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -119,6 +121,12 @@ public final class RegionProtectionManager implements CommandExecutor, Listener 
             names.add(name);
             plugin.getConfig().set("protection.region-names", names);
             plugin.saveConfig();
+            if (name.equalsIgnoreCase("spawn")) {
+                buildSpawnBarrier(a.getWorld(), Math.min(a.getBlockX(), b.getBlockX()),
+                        Math.max(a.getBlockX(), b.getBlockX()), Math.min(a.getBlockZ(), b.getBlockZ()),
+                        Math.max(a.getBlockZ(), b.getBlockZ()));
+                sender.sendMessage(ChatColor.YELLOW + "Building the full-height spawn barrier around the saved border...");
+            }
             sender.sendMessage(ChatColor.GREEN + "Protected region '" + name + "' created.");
             return true;
         }
@@ -142,6 +150,37 @@ public final class RegionProtectionManager implements CommandExecutor, Listener 
         }
         sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /protect for help.");
         return true;
+    }
+
+
+    private void buildSpawnBarrier(World world, int minX, int maxX, int minZ, int maxZ) {
+        // Build a continuous invisible wall from the world's bottom to its build ceiling.
+        final int minY = world.getMinHeight();
+        final int maxY = world.getMaxHeight() - 1;
+        final int perimeter = (maxX - minX + 1) * 2 + Math.max(0, maxZ - minZ - 1) * 2;
+        final long total = (long) (maxY - minY + 1) * perimeter;
+        final long[] cursor = {0L};
+        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            int processed = 0;
+            while (cursor[0] < total && processed < 2000) {
+                long index = cursor[0]++;
+                int y = minY + (int) (index / perimeter);
+                int edge = (int) (index % perimeter);
+                int x, z;
+                int width = maxX - minX + 1;
+                int depth = maxZ - minZ + 1;
+                if (edge < width) { x = minX + edge; z = minZ; }
+                else if (edge < width * 2) { x = minX + edge - width; z = maxZ; }
+                else if (edge < width * 2 + Math.max(0, depth - 2)) {
+                    x = minX; z = minZ + 1 + edge - width * 2;
+                } else {
+                    x = maxX; z = minZ + 1 + edge - width * 2 - Math.max(0, depth - 2);
+                }
+                world.getBlockAt(x, y, z).setType(Material.BARRIER, false);
+                processed++;
+            }
+            if (cursor[0] >= total) task.cancel();
+        }, 1L, 1L);
     }
 
     private boolean isProtected(Location location) {
