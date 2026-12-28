@@ -228,13 +228,20 @@ public final class FfaManager implements CommandExecutor, Listener {
         returnLocations.clear();
         pendingSetups.clear();
         changedBlocks.clear();
-        data.set("arena", null);
+        data.set("arena.enabled", false);
+        data.set("arena.world", null);
+        data.set("arena.min-x", null);
+        data.set("arena.max-x", null);
+        data.set("arena.min-z", null);
+        data.set("arena.max-z", null);
+        data.set("arena.floor-y", null);
         data.set("changes", null);
         saveData();
-        send(requester, "§eDeleting the FFA arena. This may take a little while...");
+        send(requester, "§eDeleting the FFA arena. Please wait for the completion message before running /ffa setup.");
 
-        final long width = clearMaxX - clearMinX + 2L;
-        final long depth = clearMaxZ - clearMinZ + 2L;
+        // Include both outer barrier edges: min-1 through max+1 is 102 blocks.
+        final long width = clearMaxX - clearMinX + 3L;
+        final long depth = clearMaxZ - clearMinZ + 3L;
         final long height = top - bottom + 1L;
         final long total = width * depth * height;
         final long[] cursor = {0L};
@@ -246,10 +253,8 @@ public final class FfaManager implements CommandExecutor, Listener {
                 int z = clearMinZ - 1 + (int) ((index / width) % depth);
                 int y = bottom + (int) (index / (width * depth));
                 Block block = world.getBlockAt(x, y, z);
-                if (block.getType() == Material.BARRIER
-                        || (x >= clearMinX && x <= clearMaxX && z >= clearMinZ && z <= clearMaxZ)) {
-                    block.setType(Material.AIR, false);
-                }
+                // Clear the full arena footprint and its complete perimeter barrier ring.
+                block.setType(Material.AIR, false);
                 processed++;
             }
             if (cursor[0] >= total) {
