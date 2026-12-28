@@ -613,9 +613,9 @@ public final class FfaManager implements CommandExecutor, Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
-        fighters.remove(id);
-        returnLocations.remove(id);
+        // Keep the fighter marker until CombatManager has a chance to kill combat-loggers.
+        // That death must still be treated as an FFA death so their gear is dropped.
+        returnLocations.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
