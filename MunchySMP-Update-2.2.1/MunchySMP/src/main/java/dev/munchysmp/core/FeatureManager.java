@@ -595,6 +595,17 @@ public final class FeatureManager implements CommandExecutor, Listener {
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String cmd=command.getName().toLowerCase(Locale.ROOT);
         switch (cmd) {
+            case "nv" -> {
+                if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
+                if (p.hasPotionEffect(PotionEffectType.NIGHT_VISION)) {
+                    p.removePotionEffect(PotionEffectType.NIGHT_VISION);
+                    p.sendMessage("§cNight vision disabled.");
+                } else {
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, true, false, false));
+                    p.sendMessage("§aInfinite night vision enabled. Use §f/nv §aagain to turn it off.");
+                }
+                return true;
+            }
             case "fly" -> {
                 if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
                 if (!plugin.worlds().isSpawn(p.getWorld())) {
@@ -1146,7 +1157,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private static final String PLAYER_PERMS_PREFIX = "§5§lPlayer Permissions: §d";
     private final Map<UUID, UUID> staffPermTargets = new HashMap<>();
-    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.fly", "command.ffa", "command.worth", "command.sell", "command.bal", "command.pay", "command.ah", "command.bounty", "command.sethome", "command.home", "command.delhome", "command.menu", "command.orders", "command.survival", "command.rtp", "command.crates", "command.keyall", "command.multipliers", "command.stats", "command.tpa", "command.tpahere", "command.tpaccept", "command.tpdeny", "command.tpcancel", "command.tpatoggle", "command.settings", "command.protect", "command.chunkypregen", "command.munchysmp", "command.staffperms", "command.maintenance", "command.remove", "command.setrank", "command.delrank", "command.rank", "command.ftp", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.shop", "command.blocks", "command.sharddrill", "command.afk", "command.spawn", "command.shards", "command.eco", "command.kit", "command.leaderboard", "command.npc", "command.baltop", "command.lead", "command.tabip", "command.clientinfo", "command.ipban", "command.afkset", "command.playershop", "command.spawner");
+    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.nv", "command.fly", "command.ffa", "command.worth", "command.sell", "command.bal", "command.pay", "command.ah", "command.bounty", "command.sethome", "command.home", "command.delhome", "command.menu", "command.orders", "command.survival", "command.rtp", "command.crates", "command.keyall", "command.multipliers", "command.stats", "command.tpa", "command.tpahere", "command.tpaccept", "command.tpdeny", "command.tpcancel", "command.tpatoggle", "command.settings", "command.protect", "command.chunkypregen", "command.munchysmp", "command.staffperms", "command.maintenance", "command.remove", "command.setrank", "command.delrank", "command.rank", "command.ftp", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.shop", "command.blocks", "command.sharddrill", "command.afk", "command.spawn", "command.shards", "command.eco", "command.kit", "command.leaderboard", "command.npc", "command.baltop", "command.lead", "command.tabip", "command.clientinfo", "command.ipban", "command.afkset", "command.playershop", "command.spawner");
     private void openStaffPermsHome(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, STAFF_PERMS_HOME);
         int slot = 0;
