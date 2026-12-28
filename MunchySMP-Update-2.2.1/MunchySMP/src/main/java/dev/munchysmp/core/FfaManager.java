@@ -153,12 +153,10 @@ public final class FfaManager implements CommandExecutor, Listener {
             if (args.length == 1) {
                 World dedicatedWorld = plugin instanceof MunchySMP munchy ? munchy.worlds().ffaWorld() : player.getWorld();
                 if (!player.getWorld().equals(dedicatedWorld)) {
-                    Location worldSpawn = dedicatedWorld.getSpawnLocation().clone();
-                    player.teleport(worldSpawn);
                     pendingSetups.remove(player.getUniqueId());
-                    send(player, "§eYou have been sent to the dedicated FFA world.");
-                    send(player, "§7Move to the exact centre where you want the new arena, then run §f/ffa setup§7 again.");
-                    send(player, "§cSetup clears a 100×100 area around your chosen location and builds the arena there. Make sure the surrounding area is clear.");
+                    send(player, "§cYou are not in the dedicated FFA world.");
+                    send(player, "§eGo to the FFA world yourself, stand at the exact centre you want, then run §f/ffa setup§e.");
+                    send(player, "§7This command will not teleport you or use the old arena location.");
                     return true;
                 }
                 Location centre = player.getLocation().clone();
