@@ -237,6 +237,7 @@ public final class FfaManager implements CommandExecutor, Listener {
                 task.cancel();
                 buildTerrainMounds();
                 buildDesignedWall();
+                buildBarrierPerimeterAndRoof();
                 configured = true;
                 generating = false;
                 saveArena();
@@ -316,6 +317,39 @@ public final class FfaManager implements CommandExecutor, Listener {
                 }
             }
         }
+    }
+
+
+    private void buildBarrierPerimeterAndRoof() {
+        // Invisible perimeter wall sits just outside the decorative wall and continues to bedrock.
+        int bottom = arenaWorld.getMinHeight();
+        int top = floorY + WALL_HEIGHT;
+        for (int y = bottom; y <= top; y++) {
+            for (int offset = 0; offset < SIZE + 2; offset++) {
+                int x = minX - 1 + offset;
+                int z = minZ - 1 + offset;
+                arenaWorld.getBlockAt(x, y, minZ - 1).setType(Material.BARRIER, false);
+                arenaWorld.getBlockAt(x, y, maxZ + 1).setType(Material.BARRIER, false);
+                arenaWorld.getBlockAt(minX - 1, y, z).setType(Material.BARRIER, false);
+                arenaWorld.getBlockAt(maxX + 1, y, z).setType(Material.BARRIER, false);
+            }
+        }
+        // A complete barrier ceiling stops players flying or ender-pearl clipping over the wall.
+        int roofY = floorY + WALL_HEIGHT + 1;
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                arenaWorld.getBlockAt(x, roofY, z).setType(Material.BARRIER, false);
+            }
+        }
+    }
+
+    private boolean isBarrierBoundary(Location location) {
+        if (location == null || location.getWorld() == null || !location.getWorld().equals(arenaWorld)) return false;
+        int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
+        boolean perimeter = (x == minX - 1 || x == maxX + 1) && z >= minZ - 1 && z <= maxZ + 1
+                || (z == minZ - 1 || z == maxZ + 1) && x >= minX - 1 && x <= maxX + 1;
+        boolean roof = y == floorY + WALL_HEIGHT + 1 && x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+        return (perimeter && y >= arenaWorld.getMinHeight() && y <= floorY + WALL_HEIGHT) || roof;
     }
 
     private void buildWallColumn(int x, int z, int t, Material[] palette) {
@@ -545,6 +579,10 @@ public final class FfaManager implements CommandExecutor, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onBreak(BlockBreakEvent event) {
+        if (isBarrierBoundary(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+            return;
+        }
         if (!inFootprint(event.getBlock().getLocation())) return;
         Player player = event.getPlayer();
         if (!fighters.contains(player.getUniqueId()) || !isInteriorBlock(event.getBlock())) {
@@ -556,6 +594,10 @@ public final class FfaManager implements CommandExecutor, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onPlace(BlockPlaceEvent event) {
+        if (isBarrierBoundary(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+            return;
+        }
         if (!inFootprint(event.getBlock().getLocation())) return;
         Player player = event.getPlayer();
         if (!fighters.contains(player.getUniqueId()) || !isInteriorBlock(event.getBlock())) {
