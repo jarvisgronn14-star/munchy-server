@@ -12,7 +12,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.inventory.Inventory;
@@ -29,11 +28,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class HomeCommand implements CommandExecutor, Listener {
-    private static final String GUI_TITLE = "§5§lYour Homes";
+    private static final String GUI_PREFIX = "§5§lYour Homes";
+    private static final String DELETE_PREFIX = "§4§lDelete Home: ";
     private static final int GUI_SIZE = 54;
-    private static final int MAX_HOME_SLOTS = 30;
+    private static final int HOMES_PER_PAGE = 15;
     private static final Map<UUID, Integer> pendingHomeNames = new ConcurrentHashMap<>();
-
+    private static final Map<UUID, String> pendingDeletes = new ConcurrentHashMap<>();
     private final MunchySMP plugin;
     private final File file;
     private final YamlConfiguration data;
@@ -67,9 +67,7 @@ public final class HomeCommand implements CommandExecutor, Listener {
         };
     }
 
-    private String homesPath(Player player) {
-        return "homes." + player.getUniqueId();
-    }
+    private String homesPath(Player player) { return "homes." + player.getUniqueId(); }
 
     private List<String> homeNames(Player player) {
         ConfigurationSection section = data.getConfigurationSection(homesPath(player));
@@ -77,9 +75,7 @@ public final class HomeCommand implements CommandExecutor, Listener {
     }
 
     private String findHomeKey(Player player, String requested) {
-        for (String key : homeNames(player)) {
-            if (key.equalsIgnoreCase(requested)) return key;
-        }
+        for (String key : homeNames(player)) if (key.equalsIgnoreCase(requested)) return key;
         return null;
     }
 
@@ -90,73 +86,114 @@ public final class HomeCommand implements CommandExecutor, Listener {
         return name;
     }
 
-    private int[] guiSlots() {
-        int[] slots = new int[MAX_HOME_SLOTS];
-        int index = 0;
-        // A centered 5-wide column of beds, filling the middle of the 6-row menu.
-        for (int row = 0; row < 6; row++) {
-            for (int column = 2; column <= 6; column++) {
-                slots[index++] = row * 9 + column;
-            }
-        }
-        return slots;
+    private int bedSlot(int localIndex) {
+        int row = localIndex / 5;
+        int column = localIndex % 5;
+        return (row * 2) * 9 + column + 2;
     }
 
-    private void openHomes(Player player) {
-        Inventory inv = Bukkit.createInventory(null, GUI_SIZE, GUI_TITLE);
-        List<String> names = homeNames(player);
-        int max = maxHomes(player);
-        int[] slots = guiSlots();
+    private int deleteSlot(int localIndex) { return bedSlot(localIndex) + 9; }
 
-        for (int i = 0; i < MAX_HOME_SLOTS; i++) {
-            String home = i < names.size() ? names.get(i) : null;
-            boolean set = home != null;
-            boolean unlocked = i < max;
-            ItemStack item = new ItemStack(set ? Material.GREEN_BED : Material.RED_BED);
-            ItemMeta meta = item.getItemMeta();
-            if (set) {
-                Location location = data.getLocation(homesPath(player) + "." + home);
-                meta.setDisplayName("§a" + home);
-                List<String> lore = new ArrayList<>();
-                lore.add("§7Home slot " + (i + 1) + " §8• §aSaved");
-                lore.add("§eLeft-click to teleport");
-                lore.add("§eRight-click to rename");
-                if (location == null || location.getWorld() == null) lore.add("§cWorld unavailable");
-                else lore.add("§7World: §f" + location.getWorld().getName());
-                meta.setLore(lore);
+    private ItemStack item(Material material, String name, List<String> lore) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(lore);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private void openHomes(Player player, int requestedPage) {
+        int max = maxHomes(player);
+        int pages = Math.max(1, (max + HOMES_PER_PAGE - 1) / HOMES_PER_PAGE);
+        int page = Math.max(0, Math.min(requestedPage, pages - 1));
+        Inventory inv = Bukkit.createInventory(null, GUI_SIZE, GUI_PREFIX + " §8(" + (page + 1) + "/" + pages + ")");
+        List<String> names = homeNames(player);
+        int firstIndex = page * HOMES_PER_PAGE;
+
+        for (int local = 0; local < HOMES_PER_PAGE; local++) {
+            int homeIndex = firstIndex + local;
+            if (homeIndex >= max) continue;
+            String home = homeIndex < names.size() ? names.get(homeIndex) : null;
+            if (home == null) {
+                inv.setItem(bedSlot(local), item(Material.RED_BED, "§cEmpty Home " + (homeIndex + 1),
+                        List.of("§7No home saved in this slot.", "§eClick to set a home here.")));
             } else {
-                meta.setDisplayName(unlocked ? "§cEmpty Home " + (i + 1) : "§cLocked Home " + (i + 1));
-                meta.setLore(unlocked
-                        ? List.of("§7This home slot is empty.", "§eClick to set a home here.")
-                        : List.of("§7Your rank allows " + max + " homes.", "§cUpgrade your rank to unlock this slot."));
+                Location location = data.getLocation(homesPath(player) + "." + home);
+                inv.setItem(bedSlot(local), item(Material.GREEN_BED, "§a" + home,
+                        List.of("§7Home slot " + (homeIndex + 1), "§eClick to teleport", "§eRight-click to rename",
+                                location == null || location.getWorld() == null ? "§cWorld unavailable" : "§7World: §f" + location.getWorld().getName())));
+                inv.setItem(deleteSlot(local), item(Material.RED_STAINED_GLASS_PANE, "§cDelete " + home,
+                        List.of("§7Click to remove this home.", "§cYou will be asked to confirm.")));
             }
-            item.setItemMeta(meta);
-            inv.setItem(slots[i], item);
         }
+        if (page > 0) inv.setItem(45, item(Material.ARROW, "§ePrevious Page", List.of("§7Go to page " + page)));
+        inv.setItem(49, item(Material.BOOK, "§dHome Slots", List.of("§7Homes: §f" + names.size() + "§7/§f" + max,
+                "§7Click a red bed to set a home.", "§7Click a green bed to teleport.")));
+        if (page + 1 < pages) inv.setItem(53, item(Material.ARROW, "§eNext Page", List.of("§7Go to page " + (page + 2))));
+        player.openInventory(inv);
+    }
+
+    private void openDeleteConfirmation(Player player, String home) {
+        pendingDeletes.put(player.getUniqueId(), home);
+        Inventory inv = Bukkit.createInventory(null, 27, DELETE_PREFIX + home);
+        inv.setItem(11, item(Material.LIME_CONCRETE, "§aYes, delete it",
+                List.of("§7Permanently delete the home §f" + home + "§7.")));
+        inv.setItem(15, item(Material.RED_CONCRETE, "§cNo, keep it",
+                List.of("§7Return to your homes.")));
         player.openInventory(inv);
     }
 
     @EventHandler
     public void onHomeMenuClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || !GUI_TITLE.equals(event.getView().getTitle())) return;
-        event.setCancelled(true);
-        if (event.getClickedInventory() == null || event.getClickedInventory() != event.getView().getTopInventory()) return;
-
-        int homeIndex = -1;
-        int rawSlot = event.getRawSlot();
-        int[] slots = guiSlots();
-        for (int i = 0; i < slots.length; i++) {
-            if (slots[i] == rawSlot) {
-                homeIndex = i;
-                break;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        String title = event.getView().getTitle();
+        if (title.startsWith(DELETE_PREFIX)) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() != event.getView().getTopInventory()) return;
+            String home = pendingDeletes.get(player.getUniqueId());
+            if (home == null) return;
+            if (event.getRawSlot() == 11) {
+                pendingDeletes.remove(player.getUniqueId());
+                data.set(homesPath(player) + "." + home, null);
+                save();
+                player.sendMessage(plugin.message("&aHome &e" + home + " &adeleted."));
+                openHomes(player, 0);
+            } else if (event.getRawSlot() == 15) {
+                pendingDeletes.remove(player.getUniqueId());
+                openHomes(player, 0);
             }
+            return;
         }
-        if (homeIndex < 0) return;
+        if (!title.startsWith(GUI_PREFIX)) return;
+        event.setCancelled(true);
+        if (event.getClickedInventory() != event.getView().getTopInventory()) return;
 
+        int page = 0;
+        try {
+            String suffix = title.substring(title.lastIndexOf('(') + 1, title.lastIndexOf('/'));
+            page = Integer.parseInt(suffix) - 1;
+        } catch (Exception ignored) { }
+        int slot = event.getRawSlot();
+        if (slot == 45) { openHomes(player, page - 1); return; }
+        if (slot == 53) { openHomes(player, page + 1); return; }
+
+        int local = -1;
+        boolean deleteAction = false;
+        for (int i = 0; i < HOMES_PER_PAGE; i++) {
+            if (slot == bedSlot(i)) { local = i; break; }
+            if (slot == deleteSlot(i)) { local = i; deleteAction = true; break; }
+        }
+        if (local < 0) return;
+        int homeIndex = page * HOMES_PER_PAGE + local;
         List<String> names = homeNames(player);
+        if (deleteAction) {
+            if (homeIndex < names.size()) openDeleteConfirmation(player, names.get(homeIndex));
+            return;
+        }
         if (homeIndex < names.size()) {
             String home = names.get(homeIndex);
-            if (event.getClick() == ClickType.RIGHT) {
+            if (event.isRightClick()) {
                 pendingHomeNames.put(player.getUniqueId(), homeIndex);
                 player.closeInventory();
                 player.sendMessage(plugin.message("&eType the new name for &a" + home + "&e in chat. Type &ccancel&e to stop."));
@@ -173,11 +210,7 @@ public final class HomeCommand implements CommandExecutor, Listener {
             });
             return;
         }
-
-        if (homeIndex >= maxHomes(player)) {
-            player.sendMessage(plugin.message("&cYour rank only allows " + maxHomes(player) + " homes."));
-            return;
-        }
+        if (homeIndex >= maxHomes(player)) return;
         pendingHomeNames.put(player.getUniqueId(), homeIndex);
         player.closeInventory();
         player.sendMessage(plugin.message("&eType a name for this home in chat. Type &ccancel&e to stop."));
@@ -214,10 +247,8 @@ public final class HomeCommand implements CommandExecutor, Listener {
         if (oldKey != null) data.set(homesPath(player) + "." + oldKey, null);
         data.set(homesPath(player) + "." + requestedName, player.getLocation());
         save();
-        player.sendMessage(plugin.message(oldKey == null
-                ? "&aHome &e" + requestedName + " &asaved."
-                : "&aHome renamed to &e" + requestedName + "&a."));
-        openHomes(player);
+        player.sendMessage(plugin.message(oldKey == null ? "&aHome &e" + requestedName + " &asaved." : "&aHome renamed to &e" + requestedName + "&a."));
+        openHomes(player, homeIndex / HOMES_PER_PAGE);
     }
 
     @Override
@@ -226,25 +257,25 @@ public final class HomeCommand implements CommandExecutor, Listener {
             sender.sendMessage(plugin.message("&cPlayers only."));
             return true;
         }
-
         String sub = command.getName().toLowerCase(Locale.ROOT);
         if (sub.equals("home") && args.length == 0) {
-            openHomes(player);
+            openHomes(player, 0);
             return true;
         }
-
-        String requested = args.length == 0 ? "home" : String.join(" ", args);
-        String name = cleanName(requested);
-        if (name == null) {
-            player.sendMessage(plugin.message("&cHome names must be 1-32 characters and cannot contain dots or slashes."));
-            return true;
-        }
-        String key = findHomeKey(player, name);
-
-        if (sub.equals("sethome")) {
+        if (sub.equals("homeset") || sub.equals("sethome")) {
+            if (args.length == 0) {
+                player.sendMessage(plugin.message("&cUsage: /homeset <name>"));
+                return true;
+            }
+            String name = cleanName(String.join(" ", args));
+            if (name == null) {
+                player.sendMessage(plugin.message("&cHome names must be 1-32 characters and cannot contain dots or slashes."));
+                return true;
+            }
+            String key = findHomeKey(player, name);
             int max = maxHomes(player);
             if (key == null && homeNames(player).size() >= max) {
-                player.sendMessage(plugin.message("&cYou can only have " + max + " homes."));
+                player.sendMessage(plugin.message("&cYour rank allows a maximum of " + max + " homes."));
                 return true;
             }
             data.set(homesPath(player) + "." + (key == null ? name : key), player.getLocation());
@@ -252,8 +283,12 @@ public final class HomeCommand implements CommandExecutor, Listener {
             player.sendMessage(plugin.message("&aHome &e" + (key == null ? name : key) + " &asaved."));
             return true;
         }
-
         if (sub.equals("delhome")) {
+            if (args.length == 0) {
+                player.sendMessage(plugin.message("&cUsage: /delhome <name>"));
+                return true;
+            }
+            String key = findHomeKey(player, String.join(" ", args));
             if (key == null) {
                 player.sendMessage(plugin.message("&cThat home doesn't exist."));
                 return true;
@@ -263,15 +298,16 @@ public final class HomeCommand implements CommandExecutor, Listener {
             player.sendMessage(plugin.message("&aHome &e" + key + " &adeleted."));
             return true;
         }
-
         if (sub.equals("home")) {
+            if (args.length == 0) { openHomes(player, 0); return true; }
+            String key = findHomeKey(player, String.join(" ", args));
             if (key == null) {
-                player.sendMessage(plugin.message("&cThat home doesn't exist or its world is unavailable."));
+                player.sendMessage(plugin.message("&cThat home doesn't exist."));
                 return true;
             }
             Location location = data.getLocation(homesPath(player) + "." + key);
             if (location == null || location.getWorld() == null) {
-                player.sendMessage(plugin.message("&cThat home doesn't exist or its world is unavailable."));
+                player.sendMessage(plugin.message("&cThat home is unavailable."));
                 return true;
             }
             player.teleportAsync(location);
