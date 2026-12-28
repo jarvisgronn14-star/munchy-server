@@ -92,6 +92,9 @@ commands:
   staffperms:
     description: Configure permissions for each staff rank in a GUI.
     usage: /staffperms
+  maintenance:
+    description: Toggle maintenance mode and manage the maintenance whitelist (Owner and Dev only).
+    usage: /maintenance <on|off|add <player>|remove <player>|list|status>
   remove:
     description: Remove a player's keys for a specific crate tier.
     usage: /remove keyall <player> <crate>
