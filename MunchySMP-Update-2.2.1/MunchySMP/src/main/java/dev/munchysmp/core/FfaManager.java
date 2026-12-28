@@ -330,6 +330,7 @@ public final class FfaManager implements CommandExecutor, Listener {
                     // Build a continuous foundation from the arena floor all the way to the world's bedrock.
                     y = floorY - (layer - CLEAR_HEIGHT);
                     if (y == arenaWorld.getMinHeight()) material = Material.BEDROCK;
+                    else if (y == floorY) material = Material.GRASS_BLOCK;
                     else if (y >= floorY - 3) material = Material.DIRT;
                     else if (y < 0) material = Material.DEEPSLATE;
                     else material = Material.STONE;
