@@ -1,10 +1,13 @@
 name: MunchySMP
-version: 2.3.28
+version: 2.3.29
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
 description: MunchySMP economy, shop, staff and shard drill foundation.
 commands:
+  nv:
+    description: Toggle infinite night vision.
+    usage: /nv
   fly:
     description: Toggle flight while in the Spawn world.
     usage: /fly
