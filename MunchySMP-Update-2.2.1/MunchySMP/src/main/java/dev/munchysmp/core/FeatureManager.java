@@ -13,6 +13,7 @@ import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
@@ -73,6 +74,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private final YamlConfiguration afkShardData;
     private final File shardFile;
     private final YamlConfiguration shardData;
+    private final File maintenanceFile;
+    private final YamlConfiguration maintenanceData;
+    private final Set<UUID> maintenanceWhitelist = ConcurrentHashMap.newKeySet();
+    private volatile boolean maintenanceEnabled;
 
     private record ShopEntry(Material material, double price) {}
 
@@ -101,6 +106,12 @@ public final class FeatureManager implements CommandExecutor, Listener {
         afkShardData = load(afkShardFile);
         shardFile = new File(plugin.getDataFolder(), "shards.yml");
         shardData = load(shardFile);
+        maintenanceFile = new File(plugin.getDataFolder(), "maintenance-whitelist.yml");
+        maintenanceData = load(maintenanceFile);
+        maintenanceEnabled = maintenanceData.getBoolean("enabled", false);
+        for (String id : maintenanceData.getConfigurationSection("players") == null ? Collections.<String>emptySet() : maintenanceData.getConfigurationSection("players").getKeys(false)) {
+            try { maintenanceWhitelist.add(UUID.fromString(id)); } catch (IllegalArgumentException ignored) { }
+        }
         rankData = load(rankFile); susData = load(susFile); punishments = load(punishmentFile);
         clientLog = load(clientLogFile); connectionLog = load(connectionLogFile);
         for (String key : rankData.getKeys(false)) {
@@ -246,6 +257,18 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 MunchySMP.color("&f&lMUNCHYSMP\n&fJava IP: &a" + ip + "\n&7Online: &f" + online + " &8| &7Peak: &f" + peak),
                 ""
         );
+    }
+
+    @EventHandler public void onMaintenancePreLogin(AsyncPlayerPreLoginEvent event) {
+        if (maintenanceEnabled && !maintenanceWhitelist.contains(event.getUniqueId())) {
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
+                    "§cMunchySMP is currently in maintenance mode.\n§7Only whitelisted players can join right now.");
+        }
+    }
+
+    private void saveMaintenance() {
+        maintenanceData.set("enabled", maintenanceEnabled);
+        save(maintenanceData, maintenanceFile);
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
@@ -535,6 +558,71 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 if (!isOwnerOrDev(sender)) { sender.sendMessage("§cOnly Owner and Dev can manage staff permissions."); return true; }
                 if (!(sender instanceof Player p)) { sender.sendMessage("§cPlayers only."); return true; }
                 openStaffPermsHome(p);
+                return true;
+            }
+            case "maintenance" -> {
+                if (!isOwnerOrDev(sender)) { sender.sendMessage("§cOnly Owner and Dev can manage maintenance mode."); return true; }
+                if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
+                    sender.sendMessage("§eMaintenance mode: " + (maintenanceEnabled ? "§aON" : "§cOFF")
+                            + " §7| Whitelisted players: §f" + maintenanceWhitelist.size());
+                    sender.sendMessage("§7Use /maintenance <on|off|add <player>|remove <player>|list>");
+                    return true;
+                }
+                String action = args[0].toLowerCase(Locale.ROOT);
+                if (action.equals("on")) {
+                    if (sender instanceof Player player) {
+                        maintenanceWhitelist.add(player.getUniqueId());
+                        maintenanceData.set("players." + player.getUniqueId(), player.getName());
+                    }
+                    maintenanceEnabled = true;
+                    saveMaintenance();
+                    for (Player online : Bukkit.getOnlinePlayers()) {
+                        if (!maintenanceWhitelist.contains(online.getUniqueId())) {
+                            online.kickPlayer("§cMunchySMP is now in maintenance mode.\n§7Please try again later.");
+                        }
+                    }
+                    sender.sendMessage("§aMaintenance mode enabled. Only whitelisted players can join.");
+                    return true;
+                }
+                if (action.equals("off")) {
+                    maintenanceEnabled = false;
+                    saveMaintenance();
+                    sender.sendMessage("§aMaintenance mode disabled. Everyone can join again.");
+                    return true;
+                }
+                if (action.equals("add") || action.equals("remove")) {
+                    if (args.length != 2) { sender.sendMessage("§e/maintenance " + action + " <player>"); return true; }
+                    OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+                    if (!target.isOnline() && !target.hasPlayedBefore()) {
+                        sender.sendMessage("§cThat player has never joined this server, so their UUID is not known yet.");
+                        return true;
+                    }
+                    UUID id = target.getUniqueId();
+                    if (action.equals("add")) {
+                        maintenanceWhitelist.add(id);
+                        maintenanceData.set("players." + id, target.getName() == null ? args[1] : target.getName());
+                        saveMaintenance();
+                        sender.sendMessage("§aAdded " + args[1] + " to the maintenance whitelist.");
+                    } else {
+                        maintenanceWhitelist.remove(id);
+                        maintenanceData.set("players." + id, null);
+                        saveMaintenance();
+                        sender.sendMessage("§aRemoved " + args[1] + " from the maintenance whitelist.");
+                        Player online = Bukkit.getPlayer(id);
+                        if (maintenanceEnabled && online != null) online.kickPlayer("§cYou were removed from the maintenance whitelist.");
+                    }
+                    return true;
+                }
+                if (action.equals("list")) {
+                    sender.sendMessage("§eMaintenance whitelist (" + maintenanceWhitelist.size() + "):");
+                    if (maintenanceWhitelist.isEmpty()) sender.sendMessage("§7No players added yet.");
+                    for (UUID id : maintenanceWhitelist) {
+                        String name = maintenanceData.getString("players." + id, id.toString());
+                        sender.sendMessage("§f- " + name);
+                    }
+                    return true;
+                }
+                sender.sendMessage("§e/maintenance <on|off|add <player>|remove <player>|list|status>");
                 return true;
             }
             case "remove" -> {
