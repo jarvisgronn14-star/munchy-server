@@ -122,6 +122,29 @@ public final class FfaManager implements CommandExecutor, Listener {
             return true;
         }
 
+        if (sub.equals("delete")) {
+            if (!isStaff(player)) {
+                send(player, "§cOnly Owner and Dev can delete the FFA arena.");
+                return true;
+            }
+            if (!configured || arenaWorld == null) {
+                send(player, "§cThere is no configured FFA arena to delete.");
+                return true;
+            }
+            if (generating || resetting) {
+                send(player, "§cWait until arena generation or repair has finished.");
+                return true;
+            }
+            if (args.length < 2 || !args[1].equalsIgnoreCase("confirm")) {
+                send(player, "§cWARNING: This permanently clears the generated 100×100 FFA arena area from bedrock to its roof.");
+                send(player, "§eThe FFA world itself and everything outside the arena boundary will be kept.");
+                send(player, "§eRun §f/ffa delete confirm §eto continue.");
+                return true;
+            }
+            deleteArena(player);
+            return true;
+        }
+
         if (sub.equals("setup")) {
             if (!isStaff(player)) {
                 send(player, "§cOnly Owner and Dev can set up the FFA arena.");
@@ -177,8 +200,69 @@ public final class FfaManager implements CommandExecutor, Listener {
         }
 
         send(player, "§eFFA commands: §f/ffa §7(join), §f/ffa leave §7(leave), §f/ffa info");
-        if (isStaff(player)) send(player, "§eStaff: §f/ffa setup §7(create), §f/ffa reset §7(repair now)");
+        if (isStaff(player)) send(player, "§eStaff: §f/ffa setup §7(create), §f/ffa reset §7(repair), §f/ffa delete confirm §7(delete)");
         return true;
+    }
+
+    private void deleteArena(Player requester) {
+        final World world = arenaWorld;
+        final int clearMinX = minX, clearMaxX = maxX, clearMinZ = minZ, clearMaxZ = maxZ;
+        final int bottom = world.getMinHeight();
+        final int top = floorY + WALL_HEIGHT + 1;
+        generating = true;
+        configured = false;
+        if (resetTask != null) { resetTask.cancel(); resetTask = null; }
+        if (saveTask != null) { saveTask.cancel(); saveTask = null; }
+
+        for (UUID id : new HashSet<>(fighters)) {
+            Player fighter = Bukkit.getPlayer(id);
+            if (fighter != null) {
+                Location exit = plugin instanceof MunchySMP munchy
+                        ? munchy.worlds().spawnWorld().getSpawnLocation()
+                        : world.getSpawnLocation();
+                fighter.teleport(exit);
+                send(fighter, "§eThe FFA arena is being deleted by staff.");
+            }
+        }
+        fighters.clear();
+        returnLocations.clear();
+        pendingSetups.clear();
+        changedBlocks.clear();
+        data.set("arena", null);
+        data.set("changes", null);
+        saveData();
+        send(requester, "§eDeleting the FFA arena. This may take a little while...");
+
+        final long width = clearMaxX - clearMinX + 2L;
+        final long depth = clearMaxZ - clearMinZ + 2L;
+        final long height = top - bottom + 1L;
+        final long total = width * depth * height;
+        final long[] cursor = {0L};
+        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            int processed = 0;
+            while (cursor[0] < total && processed < 2500) {
+                long index = cursor[0]++;
+                int x = clearMinX - 1 + (int) (index % width);
+                int z = clearMinZ - 1 + (int) ((index / width) % depth);
+                int y = bottom + (int) (index / (width * depth));
+                Block block = world.getBlockAt(x, y, z);
+                if (block.getType() == Material.BARRIER
+                        || (x >= clearMinX && x <= clearMaxX && z >= clearMinZ && z <= clearMaxZ)) {
+                    block.setType(Material.AIR, false);
+                }
+                processed++;
+            }
+            if (cursor[0] >= total) {
+                task.cancel();
+                arenaWorld = null;
+                configured = false;
+                generating = false;
+                resetting = false;
+                minX = maxX = minZ = maxZ = floorY = 0;
+                saveData();
+                send(requester, "§aFFA arena deleted. The FFA world has been kept; use /ffa setup to create a new arena.");
+            }
+        }, 1L, 1L);
     }
 
     private void beginSetup(Player player, Location centre) {
