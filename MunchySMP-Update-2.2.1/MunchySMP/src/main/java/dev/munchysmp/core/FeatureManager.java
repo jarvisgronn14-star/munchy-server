@@ -1728,11 +1728,12 @@ public final class FeatureManager implements CommandExecutor, Listener {
         });
     }
 
-    @EventHandler public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         recentTeleport.put(id, System.currentTimeMillis());
-        // Leaving the AFK sanctuary through any teleport (for example /spawn) ends AFK mode.
+        // Any successful teleport outside the AFK sanctuary (including /spawn, /rtp and /ffa) ends AFK mode.
         // This prevents the movement guard from trapping the player at their new destination.
         if (afk.contains(id) && (event.getTo() == null || !insideAfkBubble(event.getTo()))) {
             afk.remove(id);
