@@ -1,22 +1,29 @@
 package dev.munchysmp.core;
 
 import org.bukkit.Bukkit;
+import org.bukkit.GameRule;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerAdvancementDoneEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 public final class SettingsCommand implements CommandExecutor, Listener {
     private static final String TITLE = "§5§lMunchySMP Settings";
@@ -25,12 +32,27 @@ public final class SettingsCommand implements CommandExecutor, Listener {
     public SettingsCommand(MunchySMP plugin) {
         this.plugin = plugin;
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        // Advancement announcements are handled per viewer by this class.
+        for (org.bukkit.World world : Bukkit.getWorlds()) world.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
     }
 
-    private ItemStack button(Material material, String name, boolean enabled, String description) {
+    private String path(Player player, String setting) {
+        return "settings.players." + player.getUniqueId() + "." + setting;
+    }
+
+    private boolean enabled(Player player, String setting) {
+        return plugin.getConfig().getBoolean(path(player, setting), true);
+    }
+
+    private boolean staff(Player player) {
+        return player.isOp() || player.hasPermission("munchysmp.admin")
+                || player.hasPermission("munchysmp.owner") || player.hasPermission("munchysmp.dev");
+    }
+
+    private ItemStack button(Material material, String name, boolean active, String description) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName((enabled ? "§a" : "§c") + name + (enabled ? " §aON" : " §cOFF"));
+        meta.setDisplayName((active ? "§a" : "§c") + name + (active ? " §aON" : " §cOFF"));
         meta.setLore(List.of("§7" + description, "§eClick to toggle"));
         item.setItemMeta(meta);
         return item;
@@ -38,48 +60,127 @@ public final class SettingsCommand implements CommandExecutor, Listener {
 
     private void open(Player player) {
         Inventory inv = Bukkit.createInventory(null, 27, TITLE);
-        inv.setItem(11, button(Material.PAPER, "Server Chat", plugin.getConfig().getBoolean("settings.chat-enabled", true), "Enable or disable public chat."));
-        inv.setItem(15, button(Material.ZOMBIE_SPAWN_EGG, "Natural Mob Spawning", plugin.getConfig().getBoolean("settings.mob-spawning", true), "Toggle natural mob spawning."));
+        inv.setItem(10, button(Material.WRITABLE_BOOK, "Achievements", enabled(player, "achievements"), "Show advancement announcements."));
+        inv.setItem(11, button(Material.PAPER, "Death Messages", enabled(player, "death-messages"), "Show player death messages."));
+        inv.setItem(12, button(Material.OAK_SIGN, "In-Game Chat", enabled(player, "chat"), "Show messages from public chat."));
+        inv.setItem(13, button(Material.BOOK, "Private Messages", enabled(player, "private-messages"), "Allow incoming private messages."));
+        inv.setItem(14, button(Material.ENDER_PEARL, "TP Requests", enabled(player, "tp-requests"), "Allow /tpa and /tpahere requests."));
+        inv.setItem(15, button(Material.ZOMBIE_SPAWN_EGG, "Mob Spawning", plugin.getConfig().getBoolean("settings.mob-spawning", true), "Toggle natural mob spawning (staff only)."));
+        inv.setItem(22, button(Material.RED_BED, "Homes", true, "Open your homes with /home."));
         player.openInventory(inv);
     }
 
-    @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player player)) { sender.sendMessage(plugin.message("&cPlayers only.")); return true; }
-        if (!player.hasPermission("munchysmp.admin") && !player.hasPermission("munchysmp.owner") && !player.hasPermission("munchysmp.dev")) { player.sendMessage(plugin.message("&cOnly staff can change server settings.")); return true; }
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.message("&cPlayers only."));
+            return true;
+        }
         open(player);
         return true;
     }
 
-    @EventHandler public void onClick(InventoryClickEvent event) {
+    @EventHandler
+    public void onClick(InventoryClickEvent event) {
         if (!TITLE.equals(event.getView().getTitle())) return;
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() != event.getView().getTopInventory()) return;
-        if (!player.hasPermission("munchysmp.admin") && !player.hasPermission("munchysmp.owner") && !player.hasPermission("munchysmp.dev")) { player.closeInventory(); return; }
-        if (event.getRawSlot() == 11) {
-            boolean enabled = !plugin.getConfig().getBoolean("settings.chat-enabled", true);
-            plugin.getConfig().set("settings.chat-enabled", enabled);
-            plugin.saveConfig();
-            player.sendMessage(plugin.message("&aPublic chat " + (enabled ? "enabled." : "disabled.")));
-            open(player);
-        } else if (event.getRawSlot() == 15) {
-            boolean enabled = !plugin.getConfig().getBoolean("settings.mob-spawning", true);
-            plugin.getConfig().set("settings.mob-spawning", enabled);
-            plugin.saveConfig();
-            player.sendMessage(plugin.message("&aNatural mob spawning " + (enabled ? "enabled." : "disabled.")));
-            open(player);
+        if (!(event.getWhoClicked() instanceof Player player)
+                || event.getClickedInventory() != event.getView().getTopInventory()) return;
+        int slot = event.getRawSlot();
+        String setting = switch (slot) {
+            case 10 -> "achievements";
+            case 11 -> "death-messages";
+            case 12 -> "chat";
+            case 13 -> "private-messages";
+            case 14 -> "tp-requests";
+            default -> null;
+        };
+        if (slot == 22) {
+            player.closeInventory();
+            player.performCommand("home");
+            return;
         }
+        if (slot == 15) {
+            if (!staff(player)) {
+                player.sendMessage(plugin.message("&cOnly staff can change natural mob spawning."));
+                return;
+            }
+            boolean value = !plugin.getConfig().getBoolean("settings.mob-spawning", true);
+            plugin.getConfig().set("settings.mob-spawning", value);
+            plugin.saveConfig();
+            player.sendMessage(plugin.message("&aNatural mob spawning " + (value ? "enabled." : "disabled.")));
+            open(player);
+            return;
+        }
+        if (setting == null) return;
+        boolean value = !enabled(player, setting);
+        plugin.getConfig().set(path(player, setting), value);
+        plugin.saveConfig();
+        player.sendMessage(plugin.message("&a" + setting.replace('-', ' ') + " " + (value ? "enabled." : "disabled.")));
+        open(player);
     }
 
-    @EventHandler public void onChat(AsyncPlayerChatEvent event) {
+    @EventHandler
+    public void onChat(AsyncPlayerChatEvent event) {
         if (!plugin.getConfig().getBoolean("settings.chat-enabled", true)) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(plugin.message("&cPublic chat is currently disabled."));
+            return;
+        }
+        event.getRecipients().removeIf(viewer -> !enabled(viewer, "chat"));
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        String message = event.getDeathMessage();
+        event.setDeathMessage(null);
+        if (message == null || message.isBlank()) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (Player viewer : Bukkit.getOnlinePlayers()) {
+                if (enabled(viewer, "death-messages")) viewer.sendMessage(message);
+            }
+        });
+    }
+
+    @EventHandler
+    public void onAdvancement(PlayerAdvancementDoneEvent event) {
+        String key = event.getAdvancement().getKey().getKey();
+        String message = "§a[Achievements] §f" + event.getPlayer().getName()
+                + " §7has made the advancement §f" + key.replace('_', ' ') + "§7!";
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            if (enabled(viewer, "achievements")) viewer.sendMessage(message);
         }
     }
 
-    @EventHandler public void onNaturalSpawn(CreatureSpawnEvent event) {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPrivateOrTeleportRequest(PlayerCommandPreprocessEvent event) {
+        String raw = event.getMessage().substring(1).trim();
+        if (raw.isEmpty()) return;
+        String[] parts = raw.split("\\s+", 3);
+        String command = parts[0].toLowerCase(Locale.ROOT);
+        if (command.contains(":")) command = command.substring(command.indexOf(':') + 1);
+        boolean privateMessage = List.of("msg", "message", "tell", "w", "whisper", "pm").contains(command);
+        boolean teleportRequest = command.equals("tpa") || command.equals("tpahere");
+        if ((!privateMessage && !teleportRequest) || parts.length < 2) return;
+        Player target = Bukkit.getPlayerExact(parts[1]);
+        if (target == null) return;
+        String preference = privateMessage ? "private-messages" : "tp-requests";
+        if (!enabled(target, preference)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(plugin.message("&cThat player is not accepting "
+                    + (privateMessage ? "private messages." : "teleport requests.")));
+        }
+    }
+
+    @EventHandler
+    public void onNaturalSpawn(CreatureSpawnEvent event) {
         if (!plugin.getConfig().getBoolean("settings.mob-spawning", true)
                 && (event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.NATURAL
                 || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CHUNK_GEN)) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onWorldLoad(WorldLoadEvent event) {
+        event.getWorld().setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
     }
 }
