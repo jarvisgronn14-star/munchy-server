@@ -144,6 +144,7 @@ public final class SettingsCommand implements CommandExecutor, Listener {
 
     @EventHandler
     public void onAdvancement(PlayerAdvancementDoneEvent event) {
+        if (!enabled(event.getPlayer(), "achievements")) return;
         String key = event.getAdvancement().getKey().getKey();
         String message = "§a[Achievements] §f" + event.getPlayer().getName()
                 + " §7has made the advancement §f" + key.replace('_', ' ') + "§7!";
