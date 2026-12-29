@@ -748,11 +748,13 @@ public final class FfaManager implements CommandExecutor, Listener {
         }
 
         // Remember every permitted player break in the FFA footprint, regardless of tool.
+        // FFA blocks never drop items or experience, but their original state is
+        // retained so the scheduled reset can restore the arena exactly.
+        event.setDropItems(false);
+        event.setExpToDrop(0);
         BlockData original = block.getBlockData().clone();
         remember(block, original);
-        // Keep the original block snapshot until the scheduled five-minute arena reset.
-        // Do not restore individual breaks here; players should be able to fight freely
-        // and the whole arena is repaired together on its timer.
+        saveData();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
@@ -767,12 +769,16 @@ public final class FfaManager implements CommandExecutor, Listener {
             if (!isStaff(player)) event.setCancelled(true);
             return;
         }
+        // Save the replaced state (usually AIR) so every player-placed block is
+        // removed/restored during the next full arena reset, even after a restart.
         remember(event.getBlock(), event.getBlockReplacedState().getBlockData());
+        saveData();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
         boolean sourceInside = inFootprint(event.getEntity().getLocation());
+        if (sourceInside) event.setYield(0.0f);
         Iterator<Block> iterator = event.blockList().iterator();
         while (iterator.hasNext()) {
             Block block = iterator.next();
@@ -791,6 +797,7 @@ public final class FfaManager implements CommandExecutor, Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
         boolean sourceInside = inFootprint(event.getBlock().getLocation());
+        if (sourceInside) event.setYield(0.0f);
         Iterator<Block> iterator = event.blockList().iterator();
         while (iterator.hasNext()) {
             Block block = iterator.next();
