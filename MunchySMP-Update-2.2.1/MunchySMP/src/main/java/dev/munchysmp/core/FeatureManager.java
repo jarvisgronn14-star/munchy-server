@@ -20,6 +20,9 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.entity.Projectile;
+import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.BanList;
@@ -310,6 +313,30 @@ public final class FeatureManager implements CommandExecutor, Listener {
     private void saveMaintenance() {
         maintenanceData.set("enabled", maintenanceEnabled);
         save(maintenanceData, maintenanceFile);
+    }
+
+    
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void protectSpawnAndAfkPlayersFromPvp(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim)) return;
+
+        Player attacker = null;
+        if (event.getDamager() instanceof Player player) {
+            attacker = player;
+        } else if (event.getDamager() instanceof Projectile projectile) {
+            ProjectileSource shooter = projectile.getShooter();
+            if (shooter instanceof Player player) attacker = player;
+        }
+        if (attacker == null || attacker.equals(victim)) return;
+
+        // The Spawn world includes the AFK sanctuary; protect both direct hits
+        // and player-fired projectiles so players cannot damage one another there.
+        if (plugin.worlds().isSpawn(victim.getWorld())
+                || plugin.worlds().isSpawn(attacker.getWorld())
+                || insideAfkBubble(victim.getLocation())
+                || insideAfkBubble(attacker.getLocation())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent e) {
