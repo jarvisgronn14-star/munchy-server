@@ -1810,6 +1810,35 @@ public final class FeatureManager implements CommandExecutor, Listener {
     }
     private void flag(Player p,String why){List<String> list=suspicious.computeIfAbsent(p.getUniqueId(),k->new ArrayList<>());if(list.size()>100)list.remove(0);long now=System.currentTimeMillis();list.add(now+": "+why);susData.set(p.getUniqueId().toString(),list);save(susData,susFile);for(Player staff:Bukkit.getOnlinePlayers())if(staff.isOp()||staff.hasPermission("munchysmp.admin"))staff.sendMessage("§c[SUS] §e"+p.getName()+" §7- "+why);if(why.equals("Unusual horizontal movement")){Deque<Long> times=movementFlagTimes.computeIfAbsent(p.getUniqueId(),k->new ArrayDeque<>());while(!times.isEmpty()&&now-times.peekFirst()>10_000L)times.removeFirst();times.addLast(now);if(times.size()>=3){movementFlagTimes.remove(p.getUniqueId());p.kickPlayer("§cMunchySMP AntiCheat\n§7Repeated suspicious movement detected.");}}}
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSpawnerBreak(BlockBreakEvent event) {
+        Block block = event.getBlock();
+        if (block.getType() != Material.SPAWNER) return;
+
+        org.bukkit.block.BlockState state = block.getState();
+        if (!(state instanceof org.bukkit.block.CreatureSpawner spawner)) return;
+
+        ItemStack spawnerItem = new ItemStack(Material.SPAWNER);
+        org.bukkit.inventory.meta.BlockStateMeta meta =
+                (org.bukkit.inventory.meta.BlockStateMeta) spawnerItem.getItemMeta();
+        org.bukkit.block.CreatureSpawner itemSpawner =
+                (org.bukkit.block.CreatureSpawner) meta.getBlockState();
+        itemSpawner.setSpawnedType(spawner.getSpawnedType());
+        meta.setBlockState(itemSpawner);
+        meta.getPersistentDataContainer().set(
+                new NamespacedKey(plugin, "stacked_spawner_type"),
+                PersistentDataType.STRING,
+                spawner.getSpawnedType().name());
+        spawnerItem.setItemMeta(meta);
+
+        event.setDropItems(false);
+        event.setExpToDrop(0);
+        Map<Integer, ItemStack> overflow = event.getPlayer().getInventory().addItem(spawnerItem);
+        for (ItemStack leftover : overflow.values()) {
+            block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), leftover);
+        }
+    }
+
     @EventHandler public void onShardShopToolBreak(BlockBreakEvent e) {
         Player p = e.getPlayer();
         if (e.isCancelled() || shardToolProcessing.contains(p.getUniqueId())) return;
