@@ -1157,7 +1157,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private static final String PLAYER_PERMS_PREFIX = "§5§lPlayer Permissions: §d";
     private final Map<UUID, UUID> staffPermTargets = new HashMap<>();
-    private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.nv", "command.fly", "command.ffa", "command.worth", "command.sell", "command.bal", "command.pay", "command.ah", "command.bounty", "command.sethome", "command.home", "command.delhome", "command.menu", "command.orders", "command.survival", "command.rtp", "command.crates", "command.keyall", "command.multipliers", "command.stats", "command.tpa", "command.tpahere", "command.tpaccept", "command.tpdeny", "command.tpcancel", "command.tpatoggle", "command.settings", "command.protect", "command.chunkypregen", "command.munchysmp", "command.staffperms", "command.maintenance", "command.remove", "command.setrank", "command.delrank", "command.rank", "command.ftp", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.shop", "command.blocks", "command.sharddrill", "command.afk", "command.spawn", "command.shards", "command.eco", "command.kit", "command.leaderboard", "command.npc", "command.baltop", "command.lead", "command.tabip", "command.clientinfo", "command.ipban", "command.afkset", "command.playershop", "command.spawner");
+        private static final List<String> EDITABLE_PERMS = List.of("member", "sell", "worth", "auction", "bounty", "homes", "rtp", "crate", "admin", "mod", "staff", "rank", "helper", "owner", "dev", "forcetpa", "kit.pvp", "kit.vip", "kit.elite", "kit.prime", "kit.pig", "kit.pig+", "kit.media", "kit.media+", "command.nv", "command.fly", "command.ffa", "command.worth", "command.sell", "command.bal", "command.pay", "command.ah", "command.bounty", "command.sethome", "command.home", "command.delhome", "command.menu", "command.orders", "command.survival", "command.rtp", "command.crates", "command.keyall", "command.multipliers", "command.stats", "command.tpa", "command.tpahere", "command.tpaccept", "command.tpdeny", "command.tpcancel", "command.tpatoggle", "command.settings", "command.protect", "command.chunkypregen", "command.munchysmp", "command.staffperms", "command.maintenance", "command.remove", "command.setrank", "command.delrank", "command.rank", "command.ftp", "command.staffmode", "command.vanish", "command.freeze", "command.unfreeze", "command.sus", "command.ban", "command.tempban", "command.kick", "command.mute", "command.tempmute", "command.unban", "command.unmute", "command.warn", "command.history", "command.staffchat", "command.invsee", "command.enderchest", "command.shop", "command.blocks", "command.sharddrill", "command.afk", "command.spawn", "command.shards", "command.eco", "command.kit", "command.leaderboard", "command.npc", "command.baltop", "command.lead", "command.tabip", "command.clientinfo", "command.ipban", "command.afkset", "command.playershop", "command.spawner", "command.homeset");
     private void openStaffPermsHome(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, STAFF_PERMS_HOME);
         int slot = 0;
@@ -1194,11 +1194,21 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private void openStaffPermsPlayer(Player staff, Player target) {
         staffPermTargets.put(staff.getUniqueId(), target.getUniqueId());
-        int page = Math.max(0, Math.min(staffPermPages.getOrDefault(staff.getUniqueId(), 0), (EDITABLE_PERMS.size() - 1) / 45));
+        int pageSize = 36;
+        int pageCount = (EDITABLE_PERMS.size() + pageSize - 1) / pageSize;
+        int page = Math.max(0, Math.min(staffPermPages.getOrDefault(staff.getUniqueId(), 0), pageCount - 1));
         staffPermPages.put(staff.getUniqueId(), page);
         Inventory inv = Bukkit.createInventory(null, 54, PLAYER_PERMS_PREFIX + target.getName());
-        int start = page * 45;
-        int end = Math.min(start + 45, EDITABLE_PERMS.size());
+
+        // Keep the first row for a clear header; display 36 permissions in a 4x9 grid.
+        inv.setItem(4, item(Material.BOOK, "&d" + target.getName() + "'s permissions",
+                "&7Page: &f" + (page + 1) + " of " + pageCount,
+                "&aGreen dye = ON",
+                "&cRed dye = OFF",
+                "&7Click a dye to toggle that permission."));
+
+        int start = page * pageSize;
+        int end = Math.min(start + pageSize, EDITABLE_PERMS.size());
         for (int index = start; index < end; index++) {
             String perm = EDITABLE_PERMS.get(index);
             String key = "players." + target.getUniqueId() + "." + perm;
@@ -1206,14 +1216,16 @@ public final class FeatureManager implements CommandExecutor, Listener {
             boolean override = staffPermissions.contains(key);
             boolean enabled = override ? staffPermissions.getBoolean(key) : rankDefault;
             String state = override ? "Custom override" : "Rank default";
-            inv.setItem(index - start, item(enabled ? Material.LIME_DYE : Material.GRAY_DYE,
+            int slot = 9 + (index - start);
+            inv.setItem(slot, item(enabled ? Material.GREEN_DYE : Material.RED_DYE,
                     (enabled ? "&a" : "&c") + perm.toUpperCase(Locale.ROOT),
                     "&7Permission: &fmunchysmp." + perm,
                     "&7Status: " + (enabled ? "&aON" : "&cOFF"),
                     "&7" + state, "&eClick to toggle."));
         }
         if (page > 0) inv.setItem(45, item(Material.ARROW, "&ePrevious page"));
-        inv.setItem(49, item(Material.BARRIER, "&eBack", "&7Return to online players.", "&7Page " + (page + 1)));
+        inv.setItem(49, item(Material.BARRIER, "&eBack", "&7Return to online players.",
+                "&7Page " + (page + 1) + " of " + pageCount));
         if (end < EDITABLE_PERMS.size()) inv.setItem(53, item(Material.ARROW, "&eNext page"));
         staff.openInventory(inv);
     }
