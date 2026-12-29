@@ -227,15 +227,21 @@ public final class SettingsCommand implements CommandExecutor, Listener {
                 .forEach(attackSpeed::removeModifier);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCrystalUse(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || !enabled(event.getPlayer(), "fast-crystals")) return;
         ItemStack held = event.getItem();
-        if (held == null || held.getType() != Material.END_CRYSTAL) return;
-        if (event.getAction().isRightClick()) {
-            Player player = event.getPlayer();
-            Bukkit.getScheduler().runTask(plugin, () -> player.setCooldown(Material.END_CRYSTAL, 0));
-        }
+        if (held == null || held.getType() != Material.END_CRYSTAL || !event.getAction().isRightClick()) return;
+
+        Player player = event.getPlayer();
+        // Clear any active item-use cooldown immediately, then again next tick
+        // in case vanilla applies its cooldown after this interaction event.
+        player.setCooldown(Material.END_CRYSTAL, 0);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && enabled(player, "fast-crystals")) {
+                player.setCooldown(Material.END_CRYSTAL, 0);
+            }
+        });
     }
 
     @EventHandler
