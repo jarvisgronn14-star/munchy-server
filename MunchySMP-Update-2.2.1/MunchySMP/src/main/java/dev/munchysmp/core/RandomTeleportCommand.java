@@ -68,15 +68,38 @@ public final class RandomTeleportCommand implements CommandExecutor, Listener {
         };
         int attempts = Math.max(5, plugin.getConfig().getInt("rtp.attempts", 30));
         for (int i = 0; i < attempts; i++) {
-            int x = ThreadLocalRandom.current().nextInt(-radius, radius + 1), z = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
-            int y = world.getHighestBlockYAt(x, z); Location landing = new Location(world, x + .5, y + 1.0, z + .5);
-            Material ground = world.getBlockAt(x, y, z).getType();
-            if (!ground.isSolid() || ground == Material.LAVA || ground == Material.MAGMA_BLOCK || ground == Material.CACTUS || ground == Material.FIRE || ground == Material.SOUL_FIRE) continue;
-            if (!world.getBlockAt(x, y + 1, z).isPassable() || !world.getBlockAt(x, y + 2, z).isPassable()) continue;
+            int x = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
+            int z = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
+            int y = environment == World.Environment.NETHER
+                    ? findNetherLandingY(world, x, z)
+                    : world.getHighestBlockYAt(x, z);
+            if (y == Integer.MIN_VALUE) continue;
+            Location landing = new Location(world, x + .5, y + 1.0, z + .5);
             player.sendMessage(plugin.message("&aFinding a safe random location in the " + destination + "..."));
             player.teleportAsync(landing).thenAccept(ok -> { if (!ok && player.isOnline()) player.sendMessage(plugin.message("&cTeleport failed. Try again.")); });
             return;
         }
         player.sendMessage(plugin.message("&cCouldn't find a safe location. Try again."));
+    }
+
+    /**
+     * Finds a safe Nether floor below the roof. The vanilla height map can return
+     * the bedrock ceiling, so Nether RTP deliberately scans the real terrain band.
+     */
+    private int findNetherLandingY(World world, int x, int z) {
+        int minY = Math.max(world.getMinHeight() + 5, 32);
+        int maxY = Math.min(world.getMaxHeight() - 10, 118);
+        if (maxY <= minY) return Integer.MIN_VALUE;
+        int startY = ThreadLocalRandom.current().nextInt(Math.max(minY + 1, 70), maxY + 1);
+        for (int y = startY; y >= minY; y--) {
+            Material ground = world.getBlockAt(x, y, z).getType();
+            if (!ground.isSolid() || ground == Material.BEDROCK || ground == Material.LAVA
+                    || ground == Material.MAGMA_BLOCK || ground == Material.CACTUS
+                    || ground == Material.FIRE || ground == Material.SOUL_FIRE) continue;
+            if (!world.getBlockAt(x, y + 1, z).isPassable()
+                    || !world.getBlockAt(x, y + 2, z).isPassable()) continue;
+            return y;
+        }
+        return Integer.MIN_VALUE;
     }
 }
