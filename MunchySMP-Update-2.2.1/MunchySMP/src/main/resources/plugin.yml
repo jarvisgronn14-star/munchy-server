@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.3.43
+version: 2.3.44
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -60,6 +60,12 @@ commands:
   rtp:
     description: Teleport to a random safe location.
     usage: /rtp <overworld|nether|end>
+  discord:
+    description: Open the MunchySMP Discord invite.
+    usage: /discord [set <invite-link>]
+  store:
+    description: Open the MunchySMP Tebex store.
+    usage: /store [set <store-link>]
   crates:
     description: Preview crates, choose one reward, and claim it with an account key.
     usage: /crates
