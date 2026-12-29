@@ -1449,6 +1449,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             SkullMeta meta = (SkullMeta) head.getItemMeta();
             meta.setOwningPlayer(target);
+            meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "staff-perms-target"), PersistentDataType.STRING, target.getUniqueId().toString());
             meta.setDisplayName("§e" + target.getName());
             meta.setLore(List.of("§7Click to edit this player's permissions.", "§7Works while they are offline."));
             head.setItemMeta(meta);
@@ -1546,9 +1547,17 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 if (selected == null || !selected.hasItemMeta()) return;
                 if (guiTitle.equals(STAFF_PERMS_HOME)) {
                     if (selected.getType() == Material.BARRIER) { staffPlayer.closeInventory(); return; }
-                    if (selected.getItemMeta() instanceof SkullMeta skull && skull.getOwningPlayer() != null) {
-                        org.bukkit.OfflinePlayer target = skull.getOwningPlayer();
-                        if (!isProtectedRank(target.getUniqueId())) openStaffPermsPlayer(staffPlayer, target);
+                    if (selected.getItemMeta() instanceof SkullMeta skull) {
+                        String targetId = skull.getPersistentDataContainer().get(
+                                new NamespacedKey(plugin, "staff-perms-target"), PersistentDataType.STRING);
+                        org.bukkit.OfflinePlayer target = null;
+                        if (targetId != null) {
+                            try { target = Bukkit.getOfflinePlayer(UUID.fromString(targetId)); }
+                            catch (IllegalArgumentException ignored) { }
+                        }
+                        if (target == null && skull.getOwningPlayer() != null) target = skull.getOwningPlayer();
+                        if (target != null && !isProtectedRank(target.getUniqueId()))
+                            openStaffPermsPlayer(staffPlayer, target);
                     }
                     return;
                 }
