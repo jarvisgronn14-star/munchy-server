@@ -15,6 +15,9 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemCooldownEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.inventory.Inventory;
@@ -66,6 +69,7 @@ public final class SettingsCommand implements CommandExecutor, Listener {
         inv.setItem(13, button(Material.BOOK, "Private Messages", enabled(player, "private-messages"), "Allow incoming private messages."));
         inv.setItem(14, button(Material.ENDER_PEARL, "TP Requests", enabled(player, "tp-requests"), "Allow /tpa and /tpahere requests."));
         inv.setItem(15, button(Material.ZOMBIE_SPAWN_EGG, "Mob Spawning", plugin.getConfig().getBoolean("settings.mob-spawning", true), "Toggle natural mob spawning (staff only)."));
+        inv.setItem(16, button(Material.END_CRYSTAL, "Fast Crystals", enabled(player, "fast-crystals"), "Remove End Crystal item cooldowns for faster placement."));
         inv.setItem(22, button(Material.RED_BED, "Homes", true, "Open your homes with /home."));
         player.openInventory(inv);
     }
@@ -93,6 +97,7 @@ public final class SettingsCommand implements CommandExecutor, Listener {
             case 12 -> "chat";
             case 13 -> "private-messages";
             case 14 -> "tp-requests";
+            case 16 -> "fast-crystals";
             default -> null;
         };
         if (slot == 22) {
@@ -171,6 +176,21 @@ public final class SettingsCommand implements CommandExecutor, Listener {
             event.getPlayer().sendMessage(plugin.message("&cThat player is not accepting "
                     + (privateMessage ? "private messages." : "teleport requests.")));
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrystalCooldown(PlayerItemCooldownEvent event) {
+        if (event.getType() == Material.END_CRYSTAL && enabled(event.getPlayer(), "fast-crystals")) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCrystalUse(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !enabled(event.getPlayer(), "fast-crystals")) return;
+        ItemStack held = event.getItem();
+        if (held == null || held.getType() != Material.END_CRYSTAL) return;
+        if (event.getAction().isRightClick()) event.getPlayer().setCooldown(Material.END_CRYSTAL, 0);
     }
 
     @EventHandler
