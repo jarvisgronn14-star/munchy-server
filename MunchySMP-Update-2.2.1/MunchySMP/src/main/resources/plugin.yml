@@ -1,5 +1,5 @@
 name: MunchySMP
-version: 2.3.37
+version: 2.3.38
 main: dev.munchysmp.core.MunchySMP
 api-version: '1.21'
 author: MunchySMP
@@ -172,7 +172,7 @@ commands:
     description: Set the AFK teleport location (Owner and Dev only).
   afk:
     description: Toggle AFK status or configure the AFK shard area.
-    usage: /afk [pos1|pos2|setarea|cleararea|rate <shards> <minutes>|info]
+    usage: /afk [build|clear|off|pos1|pos2|setarea|cleararea|rate <shards> <minutes>|info]
   spawn:
     description: Teleport to server spawn or tag a reward shulker.
     usage: /spawn [addshulker]
