@@ -458,6 +458,24 @@ public final class FeatureManager implements CommandExecutor, Listener {
             return true;
         }
         if (sub.equals("off")) { afk.remove(p.getUniqueId()); resetAfkTimer(p.getUniqueId().toString()); p.sendMessage(plugin.message("&eAFK mode disabled.")); return true; }
+        if (sub.equals("build")) {
+            if (!allowed(sender, "munchysmp.admin")) return true;
+            World world = Bukkit.getWorld(plugin.getConfig().getString("afk-spawn.world", ""));
+            if (world == null || !plugin.worlds().isSpawn(world)) {
+                p.sendMessage(plugin.message("&cSet the AFK teleport point in Spawn first using /afkset."));
+                return true;
+            }
+            Location center = new Location(world,
+                    plugin.getConfig().getDouble("afk-spawn.x"),
+                    plugin.getConfig().getDouble("afk-spawn.y"),
+                    plugin.getConfig().getDouble("afk-spawn.z"));
+            buildAfkBubble(center);
+            plugin.getConfig().set("afk-area.bubble-enabled", true);
+            plugin.getConfig().set("afk-area.bubble-radius", 13);
+            plugin.saveConfig();
+            p.sendMessage(plugin.message("&aFloating crystal AFK sanctuary built! Players are contained inside the glass bubble and earn shards only inside it."));
+            return true;
+        }
         if (sub.equals("pos1") || sub.equals("pos2")) {
             if (!allowed(sender, "munchysmp.admin")) return true;
             Location l = p.getLocation();
@@ -493,7 +511,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             catch (NumberFormatException ex) { p.sendMessage(plugin.message("&cUse positive whole numbers (maximum 10,000 shards and 1,440 minutes).")); }
             return true;
         }
-        if (sub.equals("info")) { p.sendMessage(plugin.message("&eAFK shard area: &f" + (plugin.getConfig().contains("afk-area.pos1.world") && plugin.getConfig().contains("afk-area.pos2.world") ? "configured" : "not configured") + "&e. Reward: &f" + plugin.getConfig().getInt("afk-area.shards", 1) + " shards every " + Math.max(1, plugin.getConfig().getInt("afk-area.interval-seconds", 300) / 60) + " minutes.")); return true; }
+        if (sub.equals("info")) { p.sendMessage(plugin.message("&eAFK bubble: &f" + (plugin.getConfig().getBoolean("afk-area.bubble-enabled", false) ? "built" : "not built") + "&e. Radius: &f" + plugin.getConfig().getInt("afk-area.bubble-radius", 13) + "&e blocks. Rewards: &f1-4 shards every minute by rank.")); return true; }
         if (!afk.add(p.getUniqueId())) afk.remove(p.getUniqueId());
         p.sendMessage("§dAFK mode " + (afk.contains(p.getUniqueId()) ? "§aenabled" : "§cdisabled")); updateScoreboard(p); return true;
     }
@@ -508,16 +526,94 @@ public final class FeatureManager implements CommandExecutor, Listener {
         };
     }
 
+    private Location afkBubbleCenter() {
+        World world = Bukkit.getWorld(plugin.getConfig().getString("afk-spawn.world", ""));
+        if (world == null || !plugin.worlds().isSpawn(world)) return null;
+        return new Location(world,
+                plugin.getConfig().getDouble("afk-spawn.x"),
+                plugin.getConfig().getDouble("afk-spawn.y") + 6.0,
+                plugin.getConfig().getDouble("afk-spawn.z"));
+    }
+
+    private boolean insideAfkBubble(Location location) {
+        if (!plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)) return false;
+        Location center = afkBubbleCenter();
+        if (center == null || location.getWorld() != center.getWorld()) return false;
+        double radius = plugin.getConfig().getDouble("afk-area.bubble-radius", 13.0) - 1.0;
+        return location.distanceSquared(center) <= radius * radius;
+    }
+
+    private void buildAfkBubble(Location spawn) {
+        World world = spawn.getWorld();
+        int x0 = spawn.getBlockX(), y0 = spawn.getBlockY(), z0 = spawn.getBlockZ();
+        double cy = y0 + 6.0;
+        int radius = 13;
+
+        // Clear the inside of the dedicated AFK bubble and place its transparent shell.
+        for (int x = -radius; x <= radius; x++) {
+            for (int y = -radius; y <= radius; y++) {
+                for (int z = -radius; z <= radius; z++) {
+                    double distance = Math.sqrt(x*x + (y-6.0)*(y-6.0) + z*z);
+                    if (distance > radius + 0.5) continue;
+                    Block block = world.getBlockAt(x0+x, y0+y, z0+z);
+                    if (distance >= radius - 0.55) {
+                        Material shell = Material.LIGHT_BLUE_STAINED_GLASS;
+                        if ((Math.abs(x) == radius || Math.abs(z) == radius) && y == 6)
+                            shell = Material.SEA_LANTERN;
+                        block.setType(shell, false);
+                    } else if (distance < radius - 1.0) {
+                        block.setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
+
+        // Broad quartz deck with a dark rim and illuminated circular inlay.
+        for (int x = -9; x <= 9; x++) {
+            for (int z = -9; z <= 9; z++) {
+                double d = Math.sqrt(x*x + z*z);
+                if (d > 9.0) continue;
+                Material floor = d >= 8.25 ? Material.POLISHED_BLACKSTONE
+                        : (d >= 6.5 && d <= 7.35 ? Material.SEA_LANTERN : Material.QUARTZ_BLOCK);
+                world.getBlockAt(x0+x, y0-1, z0+z).setType(floor, false);
+            }
+        }
+
+        // Tapered floating-island underside.
+        for (int layer = 1; layer <= 7; layer++) {
+            int layerRadius = Math.max(2, 8 - layer);
+            for (int x = -layerRadius; x <= layerRadius; x++) {
+                for (int z = -layerRadius; z <= layerRadius; z++) {
+                    if (x*x + z*z > layerRadius*layerRadius) continue;
+                    Material rock = layer == 1 ? Material.DIRT : Material.STONE;
+                    if (layer == 1 && x*x + z*z > (layerRadius-2)*(layerRadius-2)) rock = Material.GRASS_BLOCK;
+                    world.getBlockAt(x0+x, y0-1-layer, z0+z).setType(rock, false);
+                }
+            }
+        }
+
+        // Four amethyst crystal pylons and a glowing centre marker.
+        int[][] pylons = {{-6,-6},{-6,6},{6,-6},{6,6}};
+        for (int[] pos : pylons) {
+            for (int h = 0; h < 4; h++)
+                world.getBlockAt(x0+pos[0], y0+h, z0+pos[1]).setType(h == 3 ? Material.AMETHYST_BLOCK : Material.POLISHED_DEEPSLATE, false);
+            world.getBlockAt(x0+pos[0], y0+4, z0+pos[1]).setType(Material.SEA_LANTERN, false);
+        }
+        world.getBlockAt(x0, y0-1, z0).setType(Material.AMETHYST_BLOCK, false);
+        world.getBlockAt(x0, y0, z0).setType(Material.SEA_LANTERN, false);
+        world.getBlockAt(x0, y0+1, z0).setType(Material.AMETHYST_BLOCK, false);
+        world.getBlockAt(x0, y0+2, z0).setType(Material.AMETHYST_BLOCK, false);
+    }
+
     private void rewardAfkArea(Player p) {
         String id = p.getUniqueId().toString();
-        if (!afk.contains(p.getUniqueId()) || p.isDead() || p.getGameMode() != GameMode.SURVIVAL) { resetAfkTimer(id); return; }
-        Location one = readAfkCorner("pos1"), two = readAfkCorner("pos2"), at = p.getLocation();
-        if (one == null || two == null || one.getWorld() != two.getWorld() || at.getWorld() != one.getWorld()
-                || at.getBlockX() < Math.min(one.getBlockX(), two.getBlockX()) || at.getBlockX() > Math.max(one.getBlockX(), two.getBlockX())
-                || at.getBlockY() < Math.min(one.getBlockY(), two.getBlockY()) || at.getBlockY() > Math.max(one.getBlockY(), two.getBlockY())
-                || at.getBlockZ() < Math.min(one.getBlockZ(), two.getBlockZ()) || at.getBlockZ() > Math.max(one.getBlockZ(), two.getBlockZ())) {
+        if (!afk.contains(p.getUniqueId()) || p.isDead() || p.getGameMode() != GameMode.SURVIVAL) {
             resetAfkTimer(id);
-            p.sendActionBar(net.kyori.adventure.text.Component.text("§cEnter the AFK reward area to earn shards"));
+            return;
+        }
+        if (!insideAfkBubble(p.getLocation())) {
+            resetAfkTimer(id);
+            p.sendActionBar(net.kyori.adventure.text.Component.text("§cStay inside the AFK bubble to earn shards"));
             return;
         }
         long now = System.currentTimeMillis();
@@ -529,8 +625,10 @@ public final class FeatureManager implements CommandExecutor, Listener {
         long amount = afkRate(p);
         YamlConfiguration latestShards = YamlConfiguration.loadConfiguration(shardFile);
         long balance = latestShards.getLong(id, 0L);
-        latestShards.set(id, balance + amount); save(latestShards, shardFile);
-        afkShardData.set(id, now); save(afkShardData, afkShardFile);
+        latestShards.set(id, balance + amount);
+        save(latestShards, shardFile);
+        afkShardData.set(id, now);
+        save(afkShardData, afkShardFile);
         p.sendMessage(plugin.message("&dYou earned " + amount + " AFK shards! Total: " + MunchySMP.compactNumber(balance + amount)));
     }
 
@@ -1453,7 +1551,27 @@ public final class FeatureManager implements CommandExecutor, Listener {
     }
 
     @EventHandler public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) { recentTeleport.put(event.getPlayer().getUniqueId(), System.currentTimeMillis()); }
-    @EventHandler public void onMove(PlayerMoveEvent e){if(e instanceof org.bukkit.event.player.PlayerTeleportEvent)return;Player p=e.getPlayer();if(e.getTo()!=null&&afk.contains(p.getUniqueId())&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getY()!=e.getTo().getY()||e.getFrom().getZ()!=e.getTo().getZ())){afk.remove(p.getUniqueId());resetAfkTimer(p.getUniqueId().toString());p.sendMessage(plugin.message("&cYou moved, so AFK mode was disabled."));updateScoreboard(p);}if(frozen.contains(p.getUniqueId())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ())){e.setTo(e.getFrom());return;}if(e.getTo()==null||p.isFlying()||p.isInsideVehicle()||p.isGliding()||p.getGameMode()!=GameMode.SURVIVAL)return;if(System.currentTimeMillis()-recentTeleport.getOrDefault(p.getUniqueId(),0L)<1500L)return;double dx=e.getTo().getX()-e.getFrom().getX(),dz=e.getTo().getZ()-e.getFrom().getZ();if(dx*dx+dz*dz>25.0&&p.getVelocity().getY()>=-0.1){flag(p,"Unusual horizontal movement");}}
+    @EventHandler public void onMove(PlayerMoveEvent e) {
+        if (e instanceof org.bukkit.event.player.PlayerTeleportEvent) return;
+        Player p = e.getPlayer();
+        if (e.getTo() != null && afk.contains(p.getUniqueId())
+                && !insideAfkBubble(e.getTo())) {
+            e.setTo(e.getFrom());
+            p.sendActionBar(net.kyori.adventure.text.Component.text("§cYou must stay inside the AFK bubble."));
+            return;
+        }
+        if (frozen.contains(p.getUniqueId()) && e.getTo() != null
+                && (e.getFrom().getX() != e.getTo().getX() || e.getFrom().getZ() != e.getTo().getZ())) {
+            e.setTo(e.getFrom());
+            return;
+        }
+        if (e.getTo() == null || p.isFlying() || p.isInsideVehicle() || p.isGliding()
+                || p.getGameMode() != GameMode.SURVIVAL) return;
+        if (System.currentTimeMillis() - recentTeleport.getOrDefault(p.getUniqueId(), 0L) < 1500L) return;
+        double dx = e.getTo().getX() - e.getFrom().getX();
+        double dz = e.getTo().getZ() - e.getFrom().getZ();
+        if (dx*dx + dz*dz > 25.0 && p.getVelocity().getY() >= -0.1) flag(p, "Unusual horizontal movement");
+    }
     private void flag(Player p,String why){List<String> list=suspicious.computeIfAbsent(p.getUniqueId(),k->new ArrayList<>());if(list.size()>100)list.remove(0);long now=System.currentTimeMillis();list.add(now+": "+why);susData.set(p.getUniqueId().toString(),list);save(susData,susFile);for(Player staff:Bukkit.getOnlinePlayers())if(staff.isOp()||staff.hasPermission("munchysmp.admin"))staff.sendMessage("§c[SUS] §e"+p.getName()+" §7- "+why);if(why.equals("Unusual horizontal movement")){Deque<Long> times=movementFlagTimes.computeIfAbsent(p.getUniqueId(),k->new ArrayDeque<>());while(!times.isEmpty()&&now-times.peekFirst()>10_000L)times.removeFirst();times.addLast(now);if(times.size()>=3){movementFlagTimes.remove(p.getUniqueId());p.kickPlayer("§cMunchySMP AntiCheat\n§7Repeated suspicious movement detected.");}}}
 
     @EventHandler public void onShardShopToolBreak(BlockBreakEvent e) {
