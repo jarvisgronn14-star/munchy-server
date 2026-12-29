@@ -586,8 +586,18 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if (!plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)) return false;
         Location center = afkBubbleCenter();
         if (center == null || location.getWorld() != center.getWorld()) return false;
-        double radius = plugin.getConfig().getDouble("afk-area.bubble-radius", 13.0) - 1.0;
-        return location.distanceSquared(center) <= radius * radius;
+
+        // Rewards and containment follow the actual flat sanctuary floor, not a sphere
+        // around the bubble's elevated centre. This includes the full walkable platform.
+        double x = plugin.getConfig().getDouble("afk-spawn.x");
+        double z = plugin.getConfig().getDouble("afk-spawn.z");
+        double baseY = plugin.getConfig().getDouble("afk-spawn.y");
+        double dx = location.getX() - x;
+        double dz = location.getZ() - z;
+        double radius = 11.5;
+        double y = location.getY();
+        return dx * dx + dz * dz <= radius * radius
+                && y >= baseY - 1.0 && y <= baseY + 14.0;
     }
 
     private void buildAfkBubble(Location spawn) {
@@ -771,30 +781,33 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private void rewardAfkArea(Player p) {
         String id = p.getUniqueId().toString();
-        // Reward is based on being physically inside the AFK sanctuary; players do not
-        // need to toggle /afk separately after arriving there.
-        if (p.isDead() || p.getGameMode() != GameMode.SURVIVAL) {
+        // Reward is earned by standing anywhere on the actual AFK platform.
+        if (p.isDead() || p.getGameMode() != GameMode.SURVIVAL
+                || !insideAfkBubble(p.getLocation())) {
             resetAfkTimer(id);
             return;
         }
-        if (!insideAfkBubble(p.getLocation())) {
-            resetAfkTimer(id);
-            return;
-        }
+
         long now = System.currentTimeMillis();
-        if (!afkShardData.contains(id)) { afkShardData.set(id, now); save(afkShardData, afkShardFile); }
-        long last = afkShardData.getLong(id);
-        long remaining = Math.max(0L, 60L - ((now - last) / 1000L));
-        p.sendActionBar(net.kyori.adventure.text.Component.text("§dAFK Reward: §f" + remaining + "s §7| §d+" + afkRate(p) + " shards"));
-        if (now - last < 60_000L) return;
+        if (!afkShardData.contains(id)) {
+            afkShardData.set(id, now);
+            save(afkShardData, afkShardFile);
+        }
+        long last = afkShardData.getLong(id, now);
+        long elapsed = Math.max(0L, now - last);
+        long remaining = Math.max(0L, 60L - elapsed / 1000L);
+        p.sendActionBar(net.kyori.adventure.text.Component.text(
+                "§dAFK Reward: §f" + remaining + "s §7| §d+" + afkRate(p) + " shards"));
+
+        if (elapsed < 60_000L) return;
+
         long amount = afkRate(p);
-        YamlConfiguration latestShards = YamlConfiguration.loadConfiguration(shardFile);
-        long balance = latestShards.getLong(id, 0L);
-        latestShards.set(id, balance + amount);
-        save(latestShards, shardFile);
+        long balance = currentShards(p);
+        setCurrentShards(p, balance + amount);
         afkShardData.set(id, now);
         save(afkShardData, afkShardFile);
         p.sendMessage(plugin.message("&dYou earned " + amount + " AFK shards! Total: " + MunchySMP.compactNumber(balance + amount)));
+        updateScoreboard(p);
     }
 
     @EventHandler public void onBundleCraft(org.bukkit.event.inventory.PrepareItemCraftEvent event) {
