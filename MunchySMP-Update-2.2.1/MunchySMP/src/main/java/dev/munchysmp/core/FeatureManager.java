@@ -520,7 +520,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
             plugin.getConfig().set("afk-area.bubble-enabled", true);
             plugin.getConfig().set("afk-area.bubble-radius", 13);
             plugin.saveConfig();
-            p.sendMessage(plugin.message("&aFloating crystal AFK sanctuary built! Players are contained inside the glass bubble and earn shards only inside it."));
+            p.sendMessage(plugin.message("&aFloating crystal AFK sanctuary built! Players are contained inside the opaque purple-and-black bubble and earn shards while inside it."));
             return true;
         }
         if (sub.equals("pos1") || sub.equals("pos2")) {
@@ -604,9 +604,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
                     if (distance > radius + 0.5) continue;
                     Block block = world.getBlockAt(x0+x, y0+y, z0+z);
                     if (distance >= radius - 0.55) {
-                        Material shell = Material.LIGHT_BLUE_STAINED_GLASS;
-                        if ((Math.abs(x) == radius || Math.abs(z) == radius) && y == 6)
-                            shell = Material.SEA_LANTERN;
+                        // Opaque purple/black checker shell: completely blocks the outside view.
+                        Material shell = ((x + y + z) & 1) == 0
+                                ? Material.PURPLE_CONCRETE : Material.BLACK_CONCRETE;
                         block.setType(shell, false);
                     } else if (distance < radius - 1.0) {
                         block.setType(Material.AIR, false);
@@ -742,13 +742,14 @@ public final class FeatureManager implements CommandExecutor, Listener {
 
     private void rewardAfkArea(Player p) {
         String id = p.getUniqueId().toString();
-        if (!afk.contains(p.getUniqueId()) || p.isDead() || p.getGameMode() != GameMode.SURVIVAL) {
+        // Reward is based on being physically inside the AFK sanctuary; players do not
+        // need to toggle /afk separately after arriving there.
+        if (p.isDead() || p.getGameMode() != GameMode.SURVIVAL) {
             resetAfkTimer(id);
             return;
         }
         if (!insideAfkBubble(p.getLocation())) {
             resetAfkTimer(id);
-            p.sendActionBar(net.kyori.adventure.text.Component.text("§cStay inside the AFK bubble to earn shards"));
             return;
         }
         long now = System.currentTimeMillis();
