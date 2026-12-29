@@ -12,6 +12,7 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
@@ -603,6 +604,22 @@ public final class FeatureManager implements CommandExecutor, Listener {
         world.getBlockAt(x0, y0, z0).setType(Material.SEA_LANTERN, false);
         world.getBlockAt(x0, y0+1, z0).setType(Material.AMETHYST_BLOCK, false);
         world.getBlockAt(x0, y0+2, z0).setType(Material.AMETHYST_BLOCK, false);
+    }
+
+    @EventHandler public void protectAfkBubbleBreak(BlockBreakEvent event) {
+        if (plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)
+                && insideAfkBubble(event.getBlock().getLocation().add(0.5, 0.5, 0.5))) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("§cThe AFK sanctuary is protected."));
+        }
+    }
+
+    @EventHandler public void protectAfkBubblePlace(BlockPlaceEvent event) {
+        if (plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)
+                && insideAfkBubble(event.getBlock().getLocation().add(0.5, 0.5, 0.5))) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("§cThe AFK sanctuary is protected."));
+        }
     }
 
     private void rewardAfkArea(Player p) {
@@ -1554,7 +1571,8 @@ public final class FeatureManager implements CommandExecutor, Listener {
     @EventHandler public void onMove(PlayerMoveEvent e) {
         if (e instanceof org.bukkit.event.player.PlayerTeleportEvent) return;
         Player p = e.getPlayer();
-        if (e.getTo() != null && afk.contains(p.getUniqueId())
+        if (e.getTo() != null && plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)
+                && (insideAfkBubble(e.getFrom()) || afk.contains(p.getUniqueId()))
                 && !insideAfkBubble(e.getTo())) {
             e.setTo(e.getFrom());
             p.sendActionBar(net.kyori.adventure.text.Component.text("§cYou must stay inside the AFK bubble."));
