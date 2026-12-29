@@ -1677,13 +1677,39 @@ public final class FeatureManager implements CommandExecutor, Listener {
         if(product.shards()&&currentShards(p)<total){p.sendMessage("§cNot enough shards. Total price: "+total+" shards.");return;}
         if(!product.shards()&&plugin.economy().balance(p)<total){p.sendMessage("§cNot enough money. Total price: "+plugin.money(total));return;}
         ItemStack reward=product.id().endsWith("_key")?null:productIcon(product);
-        if(reward!=null){ItemMeta rm=reward.getItemMeta();if(rm!=null)rm.getPersistentDataContainer().remove(new NamespacedKey(plugin,"shop_product"));if(rm!=null)reward.setItemMeta(rm);}
+        if(reward!=null){
+            ItemMeta rm=reward.getItemMeta();
+            if(rm!=null) {
+                rm.getPersistentDataContainer().remove(new NamespacedKey(plugin,"shop_product"));
+                // Ordinary shop goods must stack with the same items already in a player's inventory.
+                // Their category display name and purchase lore belong only on the shop icon.
+                if(product.special().isEmpty()) {
+                    rm.setDisplayName(null);
+                    rm.setLore(null);
+                }
+                reward.setItemMeta(rm);
+            }
+        }
         if(product.special().startsWith("spawner:")){try{org.bukkit.inventory.meta.BlockStateMeta bm=(org.bukkit.inventory.meta.BlockStateMeta)reward.getItemMeta();org.bukkit.block.CreatureSpawner cs=(org.bukkit.block.CreatureSpawner)bm.getBlockState();cs.setSpawnedType(EntityType.valueOf(product.special().substring(8)));bm.setBlockState(cs);bm.getPersistentDataContainer().set(new NamespacedKey(plugin,"stacked_spawner_type"),PersistentDataType.STRING,product.special().substring(8));reward.setItemMeta(bm);}catch(Exception ex){p.sendMessage("§cCould not create that spawner.");return;}}
         if(product.shards())setCurrentShards(p,currentShards(p)-total);else plugin.economy().withdraw(p,total);
         if(product.id().endsWith("_key")){String tier=product.id().replace("_key","");CrateManager.addKey(plugin,p.getUniqueId(),tier,quantity);p.sendMessage("§aPurchased "+quantity+" "+tier.substring(0,1).toUpperCase(Locale.ROOT)+tier.substring(1)+" Crate key(s) for "+total+". Use /crates to view your keys.");}
         else {
             reward.setAmount(quantity);
-            Map<Integer,ItemStack> overflow=p.getInventory().addItem(reward);
+            // Fill matching partial stacks first, then let Bukkit place any remainder in empty slots.
+            Inventory inventory = p.getInventory();
+            int remaining = quantity;
+            for (int slot = 0; slot < inventory.getStorageContents().length && remaining > 0; slot++) {
+                ItemStack existing = inventory.getItem(slot);
+                if (existing == null || existing.getType().isAir() || !existing.isSimilar(reward)) continue;
+                int room = Math.max(0, existing.getMaxStackSize() - existing.getAmount());
+                if (room == 0) continue;
+                int moved = Math.min(room, remaining);
+                existing.setAmount(existing.getAmount() + moved);
+                remaining -= moved;
+            }
+            Map<Integer,ItemStack> overflow = remaining > 0
+                    ? inventory.addItem(new ItemStack(reward.getType(), remaining, reward.getItemMeta()))
+                    : new HashMap<>();
             int leftover=overflow.values().stream().mapToInt(ItemStack::getAmount).sum();
             if(leftover>0){long refund=product.price()*leftover;if(product.shards())setCurrentShards(p,currentShards(p)+refund);else plugin.economy().deposit(p,refund);p.sendMessage("§eInventory space limited the purchase; refunded "+leftover+" item(s).");}
             p.sendMessage("§aPurchased "+(quantity-leftover)+"x "+product.display()+".");
