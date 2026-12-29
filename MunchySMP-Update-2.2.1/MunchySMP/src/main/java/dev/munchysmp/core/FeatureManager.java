@@ -604,6 +604,78 @@ public final class FeatureManager implements CommandExecutor, Listener {
         world.getBlockAt(x0, y0, z0).setType(Material.SEA_LANTERN, false);
         world.getBlockAt(x0, y0+1, z0).setType(Material.AMETHYST_BLOCK, false);
         world.getBlockAt(x0, y0+2, z0).setType(Material.AMETHYST_BLOCK, false);
+
+        // Grand exterior: a wide circular sanctuary ring surrounding (but not replacing) the glass bubble.
+        for (int x = -27; x <= 27; x++) {
+            for (int z = -27; z <= 27; z++) {
+                double d = Math.sqrt(x*x + z*z);
+                if (d < 15.0 || d > 27.0) continue;
+                Material deck = d > 25.5 ? Material.POLISHED_BLACKSTONE_BRICKS
+                        : (d > 23.5 ? Material.QUARTZ_BLOCK
+                        : (d > 22.2 && d < 23.2 ? Material.SEA_LANTERN
+                        : Material.CALCITE));
+                world.getBlockAt(x0+x, y0-1, z0+z).setType(deck, false);
+                if (d > 25.5) world.getBlockAt(x0+x, y0, z0+z).setType(Material.POLISHED_BLACKSTONE, false);
+            }
+        }
+
+        // Four radial bridges connect the bubble's base to the outer ring.
+        for (int direction = 0; direction < 4; direction++) {
+            for (int distance = 9; distance <= 24; distance++) {
+                for (int width = -2; width <= 2; width++) {
+                    int x = direction % 2 == 0 ? width : (direction == 1 ? distance : -distance);
+                    int z = direction % 2 == 0 ? (direction == 0 ? distance : -distance) : width;
+                    world.getBlockAt(x0+x, y0-1, z0+z).setType(Math.abs(width) == 2 ? Material.POLISHED_BLACKSTONE : Material.QUARTZ_BLOCK, false);
+                    if (width == 0 && distance % 3 == 0)
+                        world.getBlockAt(x0+x, y0, z0+z).setType(Material.SEA_LANTERN, false);
+                }
+            }
+        }
+
+        // Waterfalls spill from four outer ledges into the void.
+        int[][] falls = {{0,-25},{0,25},{-25,0},{25,0}};
+        for (int[] pos : falls) {
+            for (int width = -1; width <= 1; width++) {
+                int x = pos[0] == 0 ? width : pos[0];
+                int z = pos[1] == 0 ? width : pos[1];
+                world.getBlockAt(x0+x, y0-1, z0+z).setType(Material.WATER, false);
+                for (int drop = 0; drop <= 11; drop++)
+                    world.getBlockAt(x0+x, y0-2-drop, z0+z).setType(Material.WATER, false);
+                world.getBlockAt(x0+x, y0-14, z0+z).setType(Material.SEA_LANTERN, false);
+            }
+        }
+
+        // Crystal spires around the outside frame the sanctuary.
+        int[][] spires = {{0,-19},{0,19},{-19,0},{19,0},{-14,-14},{-14,14},{14,-14},{14,14}};
+        for (int[] pos : spires) {
+            int height = (Math.abs(pos[0]) + Math.abs(pos[1])) % 2 == 0 ? 7 : 5;
+            for (int h = 0; h < height; h++) {
+                Material crystal = h == height-1 ? Material.AMETHYST_BLOCK
+                        : (h % 2 == 0 ? Material.POLISHED_DEEPSLATE : Material.CALCITE);
+                world.getBlockAt(x0+pos[0], y0+h, z0+pos[1]).setType(crystal, false);
+            }
+            world.getBlockAt(x0+pos[0], y0+height, z0+pos[1]).setType(Material.SEA_LANTERN, false);
+            world.getBlockAt(x0+pos[0], y0+height+1, z0+pos[1]).setType(Material.AMETHYST_CLUSTER, false);
+        }
+
+        // Small landscaped garden pockets with flowering azalea and warm lanterns.
+        int[][] gardens = {{-20,-8},{-20,8},{20,-8},{20,8},{-8,-20},{8,-20},{-8,20},{8,20}};
+        for (int[] pos : gardens) {
+            world.getBlockAt(x0+pos[0], y0, z0+pos[1]).setType(Material.GRASS_BLOCK, false);
+            world.getBlockAt(x0+pos[0], y0+1, z0+pos[1]).setType(Material.FLOWERING_AZALEA, false);
+            world.getBlockAt(x0+pos[0]+1, y0-1, z0+pos[1]).setType(Material.MOSS_BLOCK, false);
+            world.getBlockAt(x0+pos[0]-1, y0-1, z0+pos[1]).setType(Material.MOSS_BLOCK, false);
+            world.getBlockAt(x0+pos[0], y0+1, z0+pos[1]+1).setType(Material.LANTERN, false);
+        }
+
+        // Hanging crystal fragments beneath the floating island add depth from below.
+        int[][] shards = {{-10,-10},{-10,10},{10,-10},{10,10}};
+        for (int[] pos : shards) {
+            for (int h = 0; h < 4; h++) {
+                int y = y0-8-h;
+                world.getBlockAt(x0+pos[0], y, z0+pos[1]).setType(h == 3 ? Material.AMETHYST_BLOCK : Material.PURPUR_BLOCK, false);
+            }
+        }
     }
 
     @EventHandler public void protectAfkBubbleBreak(BlockBreakEvent event) {
