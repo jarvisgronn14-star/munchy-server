@@ -16,7 +16,6 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerItemCooldownEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.world.WorldLoadEvent;
@@ -178,19 +177,15 @@ public final class SettingsCommand implements CommandExecutor, Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onCrystalCooldown(PlayerItemCooldownEvent event) {
-        if (event.getType() == Material.END_CRYSTAL && enabled(event.getPlayer(), "fast-crystals")) {
-            event.setCancelled(true);
-        }
-    }
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCrystalUse(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || !enabled(event.getPlayer(), "fast-crystals")) return;
         ItemStack held = event.getItem();
         if (held == null || held.getType() != Material.END_CRYSTAL) return;
-        if (event.getAction().isRightClick()) event.getPlayer().setCooldown(Material.END_CRYSTAL, 0);
+        if (event.getAction().isRightClick()) {
+            Player player = event.getPlayer();
+            Bukkit.getScheduler().runTask(plugin, () -> player.setCooldown(Material.END_CRYSTAL, 0));
+        }
     }
 
     @EventHandler
