@@ -177,6 +177,7 @@ public final class GameplaySystems implements CommandExecutor, Listener {
             }
             case "kit" -> { return giveKit(sender, args); }
             case "discord" -> { return discordCommand(sender, args); }
+            case "store" -> { return storeCommand(sender, args); }
             case "leaderboard", "lb" -> { return leaderboard(sender, args); }
             case "playershop" -> { return playerShop(sender, args); }
             case "spawner" -> { return spawnerCommand(sender, args); }
@@ -231,6 +232,53 @@ public final class GameplaySystems implements CommandExecutor, Listener {
             player.spigot().sendMessage(label, link);
         } else {
             sender.sendMessage("MunchySMP Discord: " + invite);
+        }
+        return true;
+    }
+
+    private boolean storeCommand(CommandSender sender, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("set")) {
+            if (!sender.hasPermission("munchysmp.owner") && !sender.isOp()) {
+                msg(sender, "&cOnly the owner can change the store link.");
+                return true;
+            }
+            if (args.length != 2) {
+                msg(sender, "&e/store set <tebex-store-link>");
+                return true;
+            }
+            String url = args[1].trim();
+            if (!url.startsWith("https://")) url = "https://" + url;
+            try {
+                URI uri = URI.create(url);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) {
+                    msg(sender, "&cEnter a valid HTTPS store link.");
+                    return true;
+                }
+            } catch (IllegalArgumentException ex) {
+                msg(sender, "&cThat store link is invalid.");
+                return true;
+            }
+            plugin.getConfig().set("store.url", url);
+            plugin.saveConfig();
+            msg(sender, "&aStore link saved. Players can now use /store.");
+            return true;
+        }
+        if (args.length != 0) {
+            msg(sender, "&e/store or /store set <tebex-store-link>");
+            return true;
+        }
+        String url = plugin.getConfig().getString("store.url", "").trim();
+        if (url.isEmpty()) {
+            msg(sender, "&cThe store link has not been configured yet. Ask the owner to use /store set <tebex-store-link>.");
+            return true;
+        }
+        if (sender instanceof Player player) {
+            TextComponent label = new TextComponent("§d§lVisit the MunchySMP Store: ");
+            TextComponent link = new TextComponent("§b§n" + url);
+            link.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url));
+            player.spigot().sendMessage(label, link);
+        } else {
+            sender.sendMessage("MunchySMP Store: " + url);
         }
         return true;
     }
