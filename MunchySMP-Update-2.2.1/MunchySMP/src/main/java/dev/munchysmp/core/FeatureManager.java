@@ -1671,6 +1671,19 @@ public final class FeatureManager implements CommandExecutor, Listener {
         return true;
     }
 
+    private void removeShopPurchaseMetadata(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) return;
+        ItemMeta meta = stack.getItemMeta();
+        NamespacedKey shopKey = new NamespacedKey(plugin, "shop_product");
+        if (!meta.getPersistentDataContainer().has(shopKey, PersistentDataType.STRING)) return;
+        meta.getPersistentDataContainer().remove(shopKey);
+        // Older shop purchases included the product name and price lore, which
+        // made otherwise identical items refuse to stack.
+        meta.setDisplayName(null);
+        meta.setLore(null);
+        stack.setItemMeta(meta);
+    }
+
     private void purchase(Player p,ShopProduct product,int quantity){
         quantity=Math.max(1,Math.min(2304,quantity));
         long total=product.price()*quantity;
@@ -1700,7 +1713,9 @@ public final class FeatureManager implements CommandExecutor, Listener {
             int remaining = quantity;
             for (int slot = 0; slot < inventory.getStorageContents().length && remaining > 0; slot++) {
                 ItemStack existing = inventory.getItem(slot);
-                if (existing == null || existing.getType().isAir() || !existing.isSimilar(reward)) continue;
+                if (existing == null || existing.getType().isAir()) continue;
+                removeShopPurchaseMetadata(existing);
+                if (!existing.isSimilar(reward)) continue;
                 int room = Math.max(0, existing.getMaxStackSize() - existing.getAmount());
                 if (room == 0) continue;
                 int moved = Math.min(room, remaining);
