@@ -1737,7 +1737,7 @@ public final class FeatureManager implements CommandExecutor, Listener {
         // This prevents the movement guard from trapping the player at their new destination.
         if (afk.contains(id) && (event.getTo() == null || !insideAfkBubble(event.getTo()))) {
             afk.remove(id);
-            resetAfkTimer(id);
+            resetAfkTimer(id.toString());
         }
     }
     @EventHandler public void onMove(PlayerMoveEvent e) {
