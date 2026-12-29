@@ -1707,9 +1707,14 @@ public final class FeatureManager implements CommandExecutor, Listener {
                 existing.setAmount(existing.getAmount() + moved);
                 remaining -= moved;
             }
-            Map<Integer,ItemStack> overflow = remaining > 0
-                    ? inventory.addItem(new ItemStack(reward.getType(), remaining, reward.getItemMeta()))
-                    : new HashMap<>();
+            Map<Integer,ItemStack> overflow;
+            if (remaining > 0) {
+                ItemStack remainder = reward.clone();
+                remainder.setAmount(remaining);
+                overflow = inventory.addItem(remainder);
+            } else {
+                overflow = new HashMap<>();
+            }
             int leftover=overflow.values().stream().mapToInt(ItemStack::getAmount).sum();
             if(leftover>0){long refund=product.price()*leftover;if(product.shards())setCurrentShards(p,currentShards(p)+refund);else plugin.economy().deposit(p,refund);p.sendMessage("§eInventory space limited the purchase; refunded "+leftover+" item(s).");}
             p.sendMessage("§aPurchased "+(quantity-leftover)+"x "+product.display()+".");
