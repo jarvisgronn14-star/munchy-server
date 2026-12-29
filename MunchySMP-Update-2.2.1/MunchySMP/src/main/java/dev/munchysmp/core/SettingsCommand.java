@@ -1,21 +1,29 @@
 package dev.munchysmp.core;
 
 import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.GameRule;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.world.WorldLoadEvent;
@@ -29,6 +37,7 @@ import java.util.UUID;
 
 public final class SettingsCommand implements CommandExecutor, Listener {
     private static final String TITLE = "§5§lMunchySMP Settings";
+    private static final double FAST_CRYSTAL_ATTACK_SPEED = 1024.0;
     private final MunchySMP plugin;
 
     public SettingsCommand(MunchySMP plugin) {
@@ -68,7 +77,7 @@ public final class SettingsCommand implements CommandExecutor, Listener {
         inv.setItem(13, button(Material.BOOK, "Private Messages", enabled(player, "private-messages"), "Allow incoming private messages."));
         inv.setItem(14, button(Material.ENDER_PEARL, "TP Requests", enabled(player, "tp-requests"), "Allow /tpa and /tpahere requests."));
         inv.setItem(15, button(Material.ZOMBIE_SPAWN_EGG, "Mob Spawning", plugin.getConfig().getBoolean("settings.mob-spawning", true), "Toggle natural mob spawning (staff only)."));
-        inv.setItem(16, button(Material.END_CRYSTAL, "Fast Crystals", enabled(player, "fast-crystals"), "Remove End Crystal item cooldowns for faster placement."));
+        inv.setItem(16, button(Material.END_CRYSTAL, "Fast Crystals", enabled(player, "fast-crystals"), "Faster crystal placement and breaking."));
         inv.setItem(22, button(Material.RED_BED, "Homes", true, "Open your homes with /home."));
         player.openInventory(inv);
     }
@@ -120,6 +129,7 @@ public final class SettingsCommand implements CommandExecutor, Listener {
         boolean value = !enabled(player, setting);
         plugin.getConfig().set(path(player, setting), value);
         plugin.saveConfig();
+        if (setting.equals("fast-crystals")) updateFastCrystalAttackSpeed(player);
         player.sendMessage(plugin.message("&a" + setting.replace('-', ' ') + " " + (value ? "enabled." : "disabled.")));
         open(player);
     }
@@ -177,6 +187,48 @@ public final class SettingsCommand implements CommandExecutor, Listener {
         }
     }
 
+    private NamespacedKey fastCrystalModifierKey() {
+        return new NamespacedKey(plugin, "fast_crystals_attack_speed");
+    }
+
+    private void updateFastCrystalAttackSpeed(Player player) {
+        org.bukkit.attribute.AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
+        if (attackSpeed == null) return;
+        NamespacedKey key = fastCrystalModifierKey();
+        attackSpeed.getModifiers().stream()
+                .filter(modifier -> modifier.getKey().equals(key))
+                .toList()
+                .forEach(attackSpeed::removeModifier);
+
+        if (enabled(player, "fast-crystals")
+                && player.getInventory().getItemInMainHand().getType() == Material.END_CRYSTAL) {
+            attackSpeed.addModifier(new AttributeModifier(
+                    key, FAST_CRYSTAL_ATTACK_SPEED, AttributeModifier.Operation.ADD_NUMBER));
+        }
+    }
+
+    @EventHandler
+    public void onJoinFastCrystals(PlayerJoinEvent event) {
+        updateFastCrystalAttackSpeed(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onHotbarChangeFastCrystals(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, () -> updateFastCrystalAttackSpeed(player));
+    }
+
+    @EventHandler
+    public void onQuitFastCrystals(PlayerQuitEvent event) {
+        org.bukkit.attribute.AttributeInstance attackSpeed = event.getPlayer().getAttribute(Attribute.ATTACK_SPEED);
+        if (attackSpeed == null) return;
+        NamespacedKey key = fastCrystalModifierKey();
+        attackSpeed.getModifiers().stream()
+                .filter(modifier -> modifier.getKey().equals(key))
+                .toList()
+                .forEach(attackSpeed::removeModifier);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCrystalUse(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || !enabled(event.getPlayer(), "fast-crystals")) return;
@@ -186,6 +238,13 @@ public final class SettingsCommand implements CommandExecutor, Listener {
             Player player = event.getPlayer();
             Bukkit.getScheduler().runTask(plugin, () -> player.setCooldown(Material.END_CRYSTAL, 0));
         }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onFastCrystalBreak(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof EnderCrystal)) return;
+        if (!(event.getDamager() instanceof Player player) || !enabled(player, "fast-crystals")) return;
+        event.getEntity().setNoDamageTicks(0);
     }
 
     @EventHandler
