@@ -459,6 +459,52 @@ public final class FeatureManager implements CommandExecutor, Listener {
             return true;
         }
         if (sub.equals("off")) { afk.remove(p.getUniqueId()); resetAfkTimer(p.getUniqueId().toString()); p.sendMessage(plugin.message("&eAFK mode disabled.")); return true; }
+        if (sub.equals("clear")) {
+            if (!allowed(sender, "munchysmp.admin")) return true;
+            String worldName = plugin.getConfig().getString("afk-spawn.world", "");
+            World afkWorld = Bukkit.getWorld(worldName);
+            if (afkWorld != null && plugin.worlds().isSpawn(afkWorld)
+                    && plugin.getConfig().contains("afk-spawn.x")
+                    && plugin.getConfig().contains("afk-spawn.y")
+                    && plugin.getConfig().contains("afk-spawn.z")) {
+                int x0 = plugin.getConfig().getInt("afk-spawn.x");
+                int y0 = plugin.getConfig().getInt("afk-spawn.y");
+                int z0 = plugin.getConfig().getInt("afk-spawn.z");
+                Location safeExit = plugin.worlds().spawnWorld().getSpawnLocation();
+
+                // Remove the complete generated sanctuary footprint, including the outer ring,
+                // bridges, waterfalls, crystal spires, hanging fragments and glass bubble.
+                for (int x = -27; x <= 27; x++) {
+                    for (int z = -27; z <= 27; z++) {
+                        if (x*x + z*z > 27*27) continue;
+                        for (int y = -16; y <= 20; y++) {
+                            afkWorld.getBlockAt(x0+x, y0+y, z0+z).setType(Material.AIR, false);
+                        }
+                    }
+                }
+
+                // Move anyone standing in the old sanctuary safely back to Spawn.
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    Location at = online.getLocation();
+                    if (at.getWorld() == afkWorld
+                            && Math.abs(at.getBlockX()-x0) <= 27
+                            && Math.abs(at.getBlockZ()-z0) <= 27
+                            && at.getBlockY() >= y0-16 && at.getBlockY() <= y0+20
+                            && Math.pow(at.getBlockX()-x0, 2) + Math.pow(at.getBlockZ()-z0, 2) <= 27*27) {
+                        afk.remove(online.getUniqueId());
+                        resetAfkTimer(online.getUniqueId().toString());
+                        online.teleportAsync(safeExit);
+                    }
+                }
+            }
+
+            // Clear both the reward-region settings and the saved /afkset teleport point.
+            plugin.getConfig().set("afk-area", null);
+            plugin.getConfig().set("afk-spawn", null);
+            plugin.saveConfig();
+            p.sendMessage(plugin.message("&aThe old AFK sanctuary has been cleared and its /afkset teleport location has been reset. Use /afkset to choose a new location."));
+            return true;
+        }
         if (sub.equals("build")) {
             if (!allowed(sender, "munchysmp.admin")) return true;
             World world = Bukkit.getWorld(plugin.getConfig().getString("afk-spawn.world", ""));
