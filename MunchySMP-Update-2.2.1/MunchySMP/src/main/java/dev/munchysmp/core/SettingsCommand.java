@@ -10,12 +10,10 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.EnderCrystal;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
@@ -238,13 +236,6 @@ public final class SettingsCommand implements CommandExecutor, Listener {
             Player player = event.getPlayer();
             Bukkit.getScheduler().runTask(plugin, () -> player.setCooldown(Material.END_CRYSTAL, 0));
         }
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onFastCrystalBreak(EntityDamageByEntityEvent event) {
-        if (!(event.getEntity() instanceof EnderCrystal)) return;
-        if (!(event.getDamager() instanceof Player player) || !enabled(player, "fast-crystals")) return;
-        event.getEntity().setNoDamageTicks(0);
     }
 
     @EventHandler
