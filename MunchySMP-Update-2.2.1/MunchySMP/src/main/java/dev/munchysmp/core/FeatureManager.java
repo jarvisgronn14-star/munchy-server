@@ -615,14 +615,21 @@ public final class FeatureManager implements CommandExecutor, Listener {
             }
         }
 
-        // Broad quartz deck with a dark rim and illuminated circular inlay.
-        for (int x = -9; x <= 9; x++) {
-            for (int z = -9; z <= 9; z++) {
+        // One continuous, level floor across the entire walkable interior.
+        // The outer dark ring and lighting are flush with the quartz surface.
+        for (int x = -11; x <= 11; x++) {
+            for (int z = -11; z <= 11; z++) {
                 double d = Math.sqrt(x*x + z*z);
-                if (d > 9.0) continue;
-                Material floor = d >= 8.25 ? Material.POLISHED_BLACKSTONE
-                        : (d >= 6.5 && d <= 7.35 ? Material.SEA_LANTERN : Material.QUARTZ_BLOCK);
+                if (d > 11.0) continue;
+                Material floor = d >= 9.75 ? Material.POLISHED_BLACKSTONE
+                        : (d >= 7.0 && d <= 7.8 ? Material.SEA_LANTERN : Material.QUARTZ_BLOCK);
                 world.getBlockAt(x0+x, y0-1, z0+z).setType(floor, false);
+                // Keep the walking surface clear and even, including over old terrain.
+                Block aboveFloor = world.getBlockAt(x0+x, y0, z0+z);
+                if (aboveFloor.getType() != Material.PURPLE_CONCRETE
+                        && aboveFloor.getType() != Material.BLACK_CONCRETE) {
+                    aboveFloor.setType(Material.AIR, false);
+                }
             }
         }
 
@@ -724,19 +731,41 @@ public final class FeatureManager implements CommandExecutor, Listener {
         }
     }
 
+    // Protect the whole physical bubble, including its opaque shell, not just the
+    // smaller player-reward radius.
+    private boolean insideAfkBubbleProtection(Location location) {
+        if (!plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)) return false;
+        Location center = afkBubbleCenter();
+        if (center == null || location.getWorld() != center.getWorld()) return false;
+        double radius = plugin.getConfig().getDouble("afk-area.bubble-radius", 13.0) + 1.0;
+        return location.distanceSquared(center) <= radius * radius;
+    }
+
     @EventHandler public void protectAfkBubbleBreak(BlockBreakEvent event) {
-        if (plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)
-                && insideAfkBubble(event.getBlock().getLocation().add(0.5, 0.5, 0.5))) {
+        if (insideAfkBubbleProtection(event.getBlock().getLocation().add(0.5, 0.5, 0.5))) {
             event.setCancelled(true);
             event.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("§cThe AFK sanctuary is protected."));
         }
     }
 
     @EventHandler public void protectAfkBubblePlace(BlockPlaceEvent event) {
-        if (plugin.getConfig().getBoolean("afk-area.bubble-enabled", false)
-                && insideAfkBubble(event.getBlock().getLocation().add(0.5, 0.5, 0.5))) {
+        if (insideAfkBubbleProtection(event.getBlock().getLocation().add(0.5, 0.5, 0.5))) {
             event.setCancelled(true);
             event.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("§cThe AFK sanctuary is protected."));
+        }
+    }
+
+    @EventHandler public void protectAfkBubbleBlockExplosion(org.bukkit.event.block.BlockExplodeEvent event) {
+        if (insideAfkBubbleProtection(event.getBlock().getLocation())
+                || event.blockList().stream().anyMatch(b -> insideAfkBubbleProtection(b.getLocation()))) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler public void protectAfkBubbleEntityExplosion(org.bukkit.event.entity.EntityExplodeEvent event) {
+        if (insideAfkBubbleProtection(event.getLocation())
+                || event.blockList().stream().anyMatch(b -> insideAfkBubbleProtection(b.getLocation()))) {
+            event.setCancelled(true);
         }
     }
 
